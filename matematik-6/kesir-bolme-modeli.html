@@ -1,0 +1,302 @@
+<title>Kesir Bölme Modeli</title>
+<meta name="claude:search" content="Kesirlerle bölme işlemini adım adım gösteren etkileşimli bir simülasyon. Eşit gruplama (ölçme) modunda bölünen mavi bir şerit, bölen sarı parçalarla sayı doğrusu üzerinde ölçülür ve kaç tane sığdığı sayılır; paylaşım modunda bir kesir alan modeliyle eş parçalara bölünür. 6. sınıf matematik, kesir bölme animasyonu, şerit modeli.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, classroom
+   IDEA a ribbon measured with a ruler: how many yellow pieces fit along the blue ribbon?
+   PICTURE full-width strip on a number line (measuring) or a cut rectangle (sharing), drawn step by step
+   COLOUR white paper, navy ink, pencil blue (dividend), pencil yellow (divisor), green (one share)
+   TYPE Baloo 2 + Nunito
+   LAYOUT title, mode tabs, picture full width; below three cards: steps, equation, controls (2 cols at 720, 1 on phone) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121826);--ink:light-dark(#14213d,#e8edf7);--mute:light-dark(#55627a,#9aa6bd);--line:light-dark(#d5dbe6,#2c3750);--panel:light-dark(#f4f7fc,#1a2234);--cell:light-dark(#ffffff,#0f1522);--grid:light-dark(#14213d,#c9d3e6);--blue:#2f7de1;--yel:#ffc23d;--yel2:#ffdf8a;--grn:#2fa955;--blueT:light-dark(#1d5fb8,#7fb2f5);--yelT:light-dark(#9a6a00,#ffd36b);--grnT:light-dark(#1d7d3c,#6fd993)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font:800 clamp(30px,4.2vw,46px)/1.05 "Baloo 2",Nunito,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.lead{margin:0 0 16px;color:var(--mute);max-width:70ch}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{border-width:1.5px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fig{position:relative;height:clamp(250px,30vw,330px);border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.pop{animation:pop .45s both}
+@keyframes pop{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+.lab{font:800 17px Nunito,sans-serif;paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.tick{font:700 13px Nunito,sans-serif;fill:var(--mute)}
+.big{font:800 18px Nunito,sans-serif;fill:var(--ink)}
+.num{font:800 15px Nunito,sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:10px 0 18px;color:var(--mute)}
+.key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;background:var(--c)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.steps{display:flex;gap:6px;margin-bottom:10px}
+.dot{flex:1;height:6px;border-radius:3px;background:var(--line);transition:background .3s}
+.dot.on{background:var(--ink)}
+.stepT{font:800 20px/1.2 "Baloo 2",Nunito,sans-serif;margin:0 0 4px}
+.stepP{margin:0;min-height:6.2em}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{font:800 15px Nunito,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:active{transform:translateY(1px)}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.4;cursor:default}
+.eq{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 10px;font:800 25px "Baloo 2",Nunito,sans-serif;min-height:84px}
+.f{display:inline-grid;text-align:center;line-height:1.05}
+.f i{font-style:normal;border-top:3px solid currentColor;padding-top:2px}
+.a{color:var(--blueT)}.b{color:var(--yelT)}.c{color:var(--grnT)}
+.op{transition:opacity .4s}
+.mx{display:inline-flex;align-items:center;gap:4px}
+.hid{opacity:.12}
+.short{margin:10px 0 0;font-size:14px;color:var(--mute);text-align:center}
+.count{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.count div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:13px;color:var(--mute)}
+.count b{display:block;font:800 22px "Baloo 2",Nunito,sans-serif;color:var(--ink);white-space:nowrap}
+.fbox{border-radius:12px;padding:10px 12px;border:2px solid;margin-bottom:10px}
+.fbox.ba{border-color:var(--blue)}
+.fbox.bb{border-color:var(--yel)}
+.fbox h3{margin:0 0 4px;font:800 14px Nunito,sans-serif}
+.ba h3{color:var(--blueT)}.bb h3{color:var(--yelT)}
+.stp{display:grid;grid-template-columns:minmax(0,1fr) 42px 48px 42px;align-items:center;gap:6px;margin-top:4px}
+.stp span{font-size:14px;color:var(--mute)}
+.stp b{text-align:center;font:800 22px "Baloo 2",Nunito,sans-serif}
+.stp button{padding:0;min-height:40px;font-size:20px}
+.pres{display:flex;flex-wrap:wrap;gap:6px}
+.pres button{min-height:40px;font-size:15px;padding:0 12px;border-width:1px}
+.msg{font-size:14px;color:#c0392b;min-height:1.4em;margin:6px 0 0}
+@media(max-width:1000px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3>.ctl{grid-column:1/-1}}
+@media(max-width:620px){.grid3{grid-template-columns:minmax(0,1fr)}.fig{height:240px}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}.op{transition:none}}
+</style>
+
+<div class="band">
+  <h1>Kesirlerle bölme: modelle gör</h1>
+  <p class="lead">Bölme işleminin iki anlamı var. <b>Eşit gruplama (ölçme)</b>: "Bölünenin içinde bölen kaç tane var?" <b>Paylaşım</b>: "Bölüneni eş parçalara ayırınca her birine ne kadar düşer?" Bir mod seç ve adım adım ilerle.</p>
+  <div class="tabs" role="group" aria-label="Bölme modu">
+    <button id="mOlc" aria-pressed="true">Eşit gruplama (ölçme)</button>
+    <button id="mPay" aria-pressed="false">Paylaşım (kesir ÷ doğal sayı)</button>
+  </div>
+  <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Kesir bölme modeli"></svg></div>
+  <div class="key" id="key"></div>
+  <div class="grid3">
+    <div class="card">
+      <div class="steps" id="dots"></div>
+      <p class="stepT" id="stepT"></p>
+      <p class="stepP" id="stepP"></p>
+      <div class="nav">
+        <button id="prev">← Önceki</button>
+        <button id="next" class="pri">Sonraki →</button>
+        <button id="play">▶ Oynat</button>
+        <button id="reset">Baştan</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="eq" id="eq"></div>
+      <p class="short" id="short"></p>
+      <div class="count">
+        <div id="l1">.<b id="c1">–</b></div>
+        <div id="l2">.<b id="c2">–</b></div>
+        <div>Bölüm<b id="c3">–</b></div>
+      </div>
+    </div>
+    <div class="card ctl">
+      <div id="ctl"></div>
+      <div class="pres" id="pres"></div>
+      <p class="msg" id="msg" role="status"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const svg=$('svg'),fig=$('fig');
+const gcd=(x,y)=>y?gcd(y,x%y):x;
+const lcm=(x,y)=>x/gcd(x,y)*y;
+const F=(n,d,cls='')=>d===1?`<span class="${cls}">${n}</span>`:`<span class="f ${cls}"><span>${n}</span><i>${d}</i></span>`;
+const mixed=(n,d,cls)=>{const g=gcd(n,d);n/=g;d/=g;if(d===1)return F(n,1,cls);if(n<d)return F(n,d,cls);return `<span class="mx"><span class="${cls}">${Math.floor(n/d)}</span>${F(n%d,d,cls)}</span>`;};
+const mixedTxt=(n,d)=>{const g=gcd(n,d);n/=g;d/=g;if(d===1)return ''+n;if(n<d)return n+'/'+d;return Math.floor(n/d)+' '+(n%d)+'/'+d;};
+const ft=(n,d)=>d===1?''+n:n+'/'+d;
+
+let mode='olc',step=0,timer=null,anim=false;
+const O={a:3,b:4,c:1,d:8};
+const S={a:3,b:4,n:3};
+const PRE={olc:[[3,4,1,8],[6,1,1,3],[9,4,3,4],[5,1,2,3],[2,3,1,2],[1,2,3,4]],pay:[[3,4,3],[1,4,3],[2,3,2],[4,5,2],[1,2,4]]};
+const LAST=()=>mode==='olc'?5:4;
+
+function okO(p){
+  if(p.a/p.b>6||p.c/p.d>6)return 'Bu modelde kesirler en fazla 6 olabilir.';
+  const L=lcm(p.b,p.d),A=p.a*L/p.b,C=p.c*L/p.d,q=Math.floor(A/C),r=A-q*C;
+  const U=Math.max(1,Math.ceil((r?(q+1)*C:A)/L));
+  if(U*L>120)return 'Paydalar bu şerit için fazla küçük parça üretiyor; daha küçük paydalar seç.';
+  if(q>40)return 'Bölen çok küçük: 40\'tan fazla parça sığıyor.';
+  return '';
+}
+
+function ctl(){
+  const row=(k,lab,obj)=>`<div class="stp"><span>${lab}</span><button data-k="${k}" data-d="-1" aria-label="${lab} azalt">−</button><b>${obj[k]}</b><button data-k="${k}" data-d="1" aria-label="${lab} artır">+</button></div>`;
+  $('ctl').innerHTML=mode==='olc'
+    ?`<div class="fbox ba"><h3>Bölünen (mavi şerit)</h3>${row('a','Pay',O)}${row('b','Payda',O)}</div><div class="fbox bb"><h3>Bölen (sarı ölçü)</h3>${row('c','Pay',O)}${row('d','Payda',O)}</div>`
+    :`<div class="fbox ba"><h3>Bölünen (mavi)</h3>${row('a','Pay',S)}${row('b','Payda',S)}</div><div class="fbox bb"><h3>Bölen</h3>${row('n','Kaç eş parça?',S)}</div>`;
+  $('pres').innerHTML='<span style="font-size:14px;color:var(--mute);align-self:center">Hazır örnekler:</span>'+PRE[mode].map((p,i)=>`<button data-p="${i}">${mode==='olc'?ft(p[0],p[1])+' ÷ '+ft(p[2],p[3]):ft(p[0],p[1])+' ÷ '+p[2]}</button>`).join('');
+  $('key').innerHTML=mode==='olc'
+    ?'<span style="--c:var(--blue)">Bölünen</span><span style="--c:var(--yel)">Bölen (ölçü birimi)</span><span style="--c:repeating-linear-gradient(45deg,var(--yel) 0 4px,transparent 4px 8px)">Sığmayan kısım</span>'
+    :'<span style="--c:var(--blue)">Bölünen</span><span style="--c:var(--grn)">Bir parçaya düşen pay</span>';
+  $('dots').innerHTML=Array.from({length:LAST()+1},()=>'<div class="dot"></div>').join('');
+}
+
+function draw(){
+  const W=fig.clientWidth,H=fig.clientHeight;
+  svg.innerHTML=mode==='olc'?drawO(W,H):drawS(W,H);
+  anim=false;
+}
+
+function drawO(W,H){
+  const {a,b,c,d}=O,L=lcm(b,d),A=a*L/b,C=c*L/d,q=Math.floor(A/C),r=A-q*C;
+  const U=Math.max(1,Math.ceil((r?(q+1)*C:A)/L));
+  const mL=24,mR=24,x=v=>mL+v*(W-mL-mR)/(U*L),u=(W-mL-mR)/(U*L);
+  const yB=Math.max(26,H*.1),hB=H*.28,yY=yB+hB+10,hY=H*.26,yA=yY+hY+28;
+  const P=anim?' pop':'';
+  let h=`<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--yel2)"/><rect width="4" height="8" fill="var(--yel)"/></pattern></defs>`;
+  // number line
+  h+=`<line x1="${x(0)}" x2="${x(U*L)}" y1="${yA}" y2="${yA}" stroke="var(--grid)" stroke-width="2.5"/>`;
+  const showMinor=step>=1,lblMinor=showMinor&&u>=30;
+  for(let k=0;k<=U*L;k++){
+    const whole=k%L===0;
+    if(!whole&&!showMinor)continue;
+    h+=`<line x1="${x(k)}" x2="${x(k)}" y1="${yA-(whole?10:6)}" y2="${yA+(whole?10:6)}" stroke="var(--grid)" stroke-width="${whole?2.5:1.5}"/>`;
+    if(whole)h+=`<text class="big" x="${x(k)}" y="${yA+30}" text-anchor="middle">${k/L}</text>`;
+    else if(lblMinor)h+=`<text class="tick" x="${x(k)}" y="${yA+27}" text-anchor="middle">${k%L}/${L}</text>`;
+  }
+  // dividend strip
+  h+=`<rect x="${x(0)}" y="${yB}" width="${x(A)-x(0)}" height="${hB}" rx="4" fill="var(--blue)"/>`;
+  if(step>=1)for(let k=1;k<A;k++)h+=`<line x1="${x(k)}" x2="${x(k)}" y1="${yB}" y2="${yB+hB}" stroke="#fff" stroke-width="1.5" opacity=".85"/>`;
+  const labA=step>=1&&L!==b?`${ft(a,b)} = ${A}/${L}`:ft(a,b);
+  h+=`<text class="lab" x="${x(0)+6}" y="${yB-5}" fill="var(--blueT)">${labA}</text>`;
+  // divisor segments
+  const n=step>=3?q:step>=2?1:0;
+  for(let i=0;i<n&&i<Math.max(q,1);i++){
+    const full=i<q,len=full?C:0;
+    if(!full)break;
+    h+=`<g class="${step===3&&anim?'pop':''}" style="animation-delay:${step===3&&anim?i*.22:0}s"><rect x="${x(i*C)+1}" y="${yY}" width="${x(C)-x(0)-2}" height="${hY}" rx="4" fill="${i%2?'var(--yel2)':'var(--yel)'}" stroke="var(--yelT)" stroke-width="1"/>`+(step>=3&&u*C>=18?`<text class="num" x="${x(i*C+C/2)}" y="${yY+hY/2}">${i+1}</text>`:'')+`</g>`;
+  }
+  if(step===2&&q===0)h+=`<rect x="${x(0)}" y="${yY}" width="${x(C)-x(0)}" height="${hY}" rx="4" fill="var(--yel)" opacity=".9"/>`;
+  if(step===2)h+=`<text class="lab" x="${x(Math.min(C,U*L)/2)}" y="${yY+hY+16}" text-anchor="middle" fill="var(--yelT)">${ft(c,d)}${L!==d?' = '+C+'/'+L:''}</text>`;
+  if(step>=4&&r>0){
+    h+=`<g class="${P}"><rect x="${x(q*C)}" y="${yY}" width="${x(C)-x(0)}" height="${hY}" rx="4" fill="none" stroke="var(--yelT)" stroke-width="2" stroke-dasharray="6 5"/><rect x="${x(q*C)+1}" y="${yY}" width="${x(r)-x(0)-2}" height="${hY}" rx="4" fill="url(#hatch)" stroke="var(--yelT)"/>`;
+    h+=`<text class="lab" x="${x(q*C+C/2)}" y="${yY+hY+16}" text-anchor="middle" fill="var(--yelT)">${r}/${C} ölçü</text></g>`;
+  }
+  return h;
+}
+
+function drawS(W,H){
+  const {a,b,n}=S,mL=24,mR=24,mT=18,mB=40;
+  const w=W-mL-mR,hh=H-mT-mB,cw=w/b,ch=hh/(step>=2?n:1);
+  const P=anim?' pop':'';
+  let h='';
+  const rows=step>=2?n:1;
+  for(let r=0;r<rows;r++)for(let c=0;c<b;c++){
+    const blue=step>=1&&c<a,green=step>=3&&blue&&r===0;
+    const fill=green?'var(--grn)':blue?'var(--blue)':'var(--cell)';
+    const op=step>=3&&blue&&!green?.4:1;
+    const pp=(step===1&&blue)||(step===3&&green)?P:'';
+    h+=`<rect class="${pp}" style="animation-delay:${anim?c*.12:0}s" x="${mL+c*cw}" y="${mT+r*ch}" width="${cw}" height="${ch}" fill="${fill}" opacity="${op}"/>`;
+    if(green&&Math.min(cw,ch)>=22)h+=`<text class="num" x="${mL+(c+.5)*cw}" y="${mT+(r+.5)*ch}" style="fill:#fff">${c+1}</text>`;
+  }
+  if(step>=1)for(let c=1;c<b;c++)h+=`<line x1="${mL+c*cw}" x2="${mL+c*cw}" y1="${mT}" y2="${mT+hh}" stroke="var(--grid)" stroke-width="2"/>`;
+  if(step>=2)for(let r=1;r<n;r++)h+=`<line class="${P}" x1="${mL}" x2="${mL+w}" y1="${mT+r*ch}" y2="${mT+r*ch}" stroke="var(--grid)" stroke-width="2"/>`;
+  h+=`<rect x="${mL}" y="${mT}" width="${w}" height="${hh}" fill="none" stroke="var(--grid)" stroke-width="3.5" rx="2"/>`;
+  if(step===0)h+=`<text class="lab" x="${mL+w/2}" y="${mT+hh/2}" text-anchor="middle" dominant-baseline="central" fill="var(--mute)" style="font-size:26px">1 bütün</text>`;
+  if(step>=1)h+=`<line x1="${mL}" x2="${mL+a*cw}" y1="${mT+hh+10}" y2="${mT+hh+10}" stroke="var(--blue)" stroke-width="4" stroke-linecap="round"/><text class="lab" x="${mL+a*cw/2}" y="${mT+hh+30}" text-anchor="middle" fill="var(--blueT)">${ft(a,b)}</text>`;
+  return h;
+}
+
+function text(){
+  let T,eq,sh='',l1,l2,v1='–',v2='–',v3='–';
+  const fin=step===LAST();
+  if(mode==='olc'){
+    const {a,b,c,d}=O,L=lcm(b,d),A=a*L/b,C=c*L/d,q=Math.floor(A/C),r=A-q*C;
+    T=[
+      ['1. Bölüneni göster',`${ft(a,b)} uzunluğundaki şeridi maviyle gösteriyoruz. Soru: Bu şeridin içinde ${ft(c,d)} uzunluğundaki parçalardan kaç tane var?`],
+      ['2. Parçaları eş büyüklükte yap',L===b&&L===d?`Paydalar zaten eşit: her bütünü ${L} eş parçaya bölüyoruz.`:`Bölüneni ve böleni aynı büyüklükteki parçalarla ölçebilmek için her bütünü ${L} eş parçaya bölüyoruz (paydaları eşitliyoruz). Böylece ${ft(a,b)} = ${A}/${L} oldu.`],
+      ['3. Ölçü birimini al',`Bölen ${ft(c,d)}${L!==d?` = ${C}/${L}`:''}. Bu sarı parça bizim ölçü birimimiz: ${C} küçük parça uzunluğunda.`],
+      ['4. Ölç ve say',q>0?`Sarı parçaları mavi şeridin boyunca uç uca diziyoruz: ${q} tane tam sığdı.`:`Sarı parça mavi şeritten uzun: hiç tam sığmadı (0 tane).`],
+      ['5. Kalanı yorumla',r===0?`Hiç boşluk kalmadı: sarı parça tam ${q} kere sığdı.`:`Geriye ${r}/${L} kaldı. Bu, bir sarı parçanın ${r}/${C} kadarı. Yani ${q===0?'':q+' tam ve '}${mixedTxt(r,C)} parça sığıyor.`],
+      ['6. Sonuç',`${ft(a,b)} ÷ ${ft(c,d)} = ${A}/${L} ÷ ${C}/${L} = ${A} ÷ ${C} = ${mixedTxt(A,C)}. Bölünenin içinde bölenden ${mixedTxt(A,C)} tane var.`]
+    ];
+    const s1=step>=1?'':'hid',s5=fin?'':'hid';
+    eq=`<span class="op">${F(a,b,'a')}</span><span class="op">÷</span><span class="op">${F(c,d,'b')}</span><span class="op ${s1}">=</span><span class="op ${s1}">${F(A,L,'a')}</span><span class="op ${s1}">÷</span><span class="op ${s1}">${F(C,L,'b')}</span><span class="op ${s5}">=</span><span class="op ${s5}">${mixed(A,C,'c')}</span>`;
+    if(fin)sh=`Kısa yol kontrolü: ${ft(a,b)} × ${ft(d,c)} = ${ft(a*d,b*c)} = ${mixedTxt(a*d,b*c)} ✔`;
+    l1='Bölünen';l2='Bölen';v1=step>=1?A+'/'+L:ft(a,b);v2=step>=2?C+'/'+L:'–';
+    if(step>=3)v3=step>=4||r===0?mixedTxt(A,C):q+' + ?';
+  }else{
+    const {a,b,n}=S,m=b*n;
+    T=[
+      ['1. Bütünü al','Dikdörtgen bir bütünü gösteriyor.'],
+      ['2. Bölüneni tara',`Bütünü dikey ${b} eş parçaya bölüp ${a} tanesini maviyle tarıyoruz: ${ft(a,b)}.`],
+      ['3. Eş parçalara böl',`Mavi bölgeyi ${n} eş parçaya ayırmak için bütünü yatay ${n} eş parçaya bölüyoruz. Bütün artık ${b} × ${n} = ${m} küçük parça.`],
+      ['4. Bir parçayı göster',`Mavinin her satırı bir paydır. Yeşil satır, bir parçaya düşen pay: ${a} küçük parça.`],
+      ['5. Sonuç',`Bütün ${m} parça, bir pay ${a} parça. ${ft(a,b)} ÷ ${n} = ${a}/${m}${gcd(a,m)>1?' = '+mixedTxt(a,m):''}. Bu, ${ft(a,b)} kesrinin 1/${n} kadarı demektir.`]
+    ];
+    const s=fin?'':'hid';
+    eq=`<span class="op">${F(a,b,'a')}</span><span class="op">÷</span><span class="op">${n}</span><span class="op ${s}">=</span><span class="op ${s}">${F(a,b+'×'+n,'c')}</span><span class="op ${s}">=</span><span class="op ${s}">${F(a,m,'c')}</span>`;
+    if(gcd(a,m)>1)eq+=`<span class="op ${s}">=</span><span class="op ${s}">${mixed(a,m,'c')}</span>`;
+    if(fin)sh=`Çarpma ile bağlantı: ${ft(a,b)} ÷ ${n} = 1/${n} × ${ft(a,b)} = ${mixedTxt(a,m)} ✔`;
+    l1='Toplam parça';l2='Bir paydaki parça';v1=step>=2?m:step>=1?b:1;v2=step>=3?a:'–';v3=fin?mixedTxt(a,m):'–';
+  }
+  $('stepT').textContent=T[step][0];$('stepP').textContent=T[step][1];
+  $('eq').innerHTML=eq;$('short').textContent=sh;
+  $('l1').firstChild.textContent=l1;$('l2').firstChild.textContent=l2;
+  $('c1').textContent=v1;$('c2').textContent=v2;$('c3').textContent=v3;
+  [...$('dots').children].forEach((el,i)=>el.classList.toggle('on',i<=step));
+  $('prev').disabled=step===0;$('next').disabled=fin;
+}
+
+function render(withAnim){anim=!!withAnim;draw();text();}
+function go(s){const ns=Math.max(0,Math.min(LAST(),s));const fwd=ns>step;step=ns;render(fwd);if(step===LAST())stop();}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ Oynat';}
+function play(){if(timer){stop();return;}if(step===LAST())go(0);$('play').textContent='❚❚ Durdur';timer=setInterval(()=>go(step+1),2000);}
+function setMode(m){mode=m;step=0;stop();$('mOlc').setAttribute('aria-pressed',m==='olc');$('mPay').setAttribute('aria-pressed',m==='pay');$('msg').textContent='';ctl();render(false);}
+
+$('mOlc').onclick=()=>setMode('olc');
+$('mPay').onclick=()=>setMode('pay');
+$('prev').onclick=()=>{stop();go(step-1)};
+$('next').onclick=()=>{stop();go(step+1)};
+$('reset').onclick=()=>{stop();go(0)};
+$('play').onclick=play;
+$('ctl').addEventListener('click',e=>{
+  const bt=e.target.closest('button');if(!bt)return;
+  const k=bt.dataset.k,dv=+bt.dataset.d;
+  if(mode==='olc'){
+    const p={...O};p[k]=p[k]+dv;
+    const lim={a:36,b:10,c:36,d:10}[k];
+    if(p[k]<1||p[k]>lim)return;
+    const m=okO(p);$('msg').textContent=m;if(m)return;
+    Object.assign(O,p);
+  }else{
+    const p={...S};p[k]=p[k]+dv;
+    if(p[k]<(k==='n'?2:1)||p[k]>(k==='n'?8:10))return;
+    if(p.a>p.b){$('msg').textContent='Bu modelde bölünen 1\'den büyük olamaz.';return;}
+    $('msg').textContent='';Object.assign(S,p);
+  }
+  ctl();render(false);
+});
+$('pres').addEventListener('click',e=>{
+  const i=e.target.dataset.p;if(i==null)return;
+  const p=PRE[mode][i];
+  if(mode==='olc')Object.assign(O,{a:p[0],b:p[1],c:p[2],d:p[3]});else Object.assign(S,{a:p[0],b:p[1],n:p[2]});
+  stop();step=0;$('msg').textContent='';ctl();render(false);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'){stop();go(step+1)}
+  if(e.key==='ArrowLeft'){stop();go(step-1)}
+});
+const ro=new ResizeObserver(()=>draw());ro.observe(fig);
+ctl();render(false);
+}
+</script>
