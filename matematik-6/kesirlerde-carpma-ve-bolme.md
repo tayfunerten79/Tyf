@@ -1,18 +1,35 @@
 # 6. Sınıf Matematik – Kesirlerle Çarpma ve Bölme İşlemleri
 
-*Türkiye Yüzyılı Maarif Modeli yaklaşımıyla hazırlanmıştır: önce modelle keşfet, sonra kuralı keşfettiğin şeyden çıkar, gerçek yaşam problemlerinde kullan, çözümünü tartış ve değerlendir.*
+| | |
+|---|---|
+| **Tema** | MAT.6.1. Sayılar ve Nicelikler (2) – Kesirlerle İşlemler: *Kesirlerle Dört İşlem İçeren Problem Çözme* |
+| **Öğrenme çıktısı** | **MAT.6.1.7.** Gerçek yaşam durumlarında karşılaşılan kesir, ondalık ve yüzde gösterimleri ile ilgili dört işlem gerektiren problemleri çözebilme *(bu bölümde kesirlerle çarpma ve bölme kısmı)* |
+| **Alan becerisi** | MAB2. Matematiksel Problem Çözme |
+| **Kavramsal beceriler** | KB2.14. Yorumlama, KB2.16. Muhakeme, KB2.17. Değerlendirme |
+| **Beceriler arası** | MAB3. Matematiksel Temsil, KB2.9. Genelleme, KB2.10. Çıkarım Yapma, KB2.15. Yansıtma |
+| **Değerler** | D5. Duyarlılık, D16. Sorumluluk, D17. Tasarruf, D18. Temizlik |
+| **Okuryazarlık** | OB3. Finansal Okuryazarlık, OB8. Sürdürülebilirlik Okuryazarlığı |
+
+*Kaynak: Türkiye Yüzyılı Maarif Modeli Ortaokul Matematik Dersi Öğretim Programı (2026).*
+
+**Programdaki genellemeler** – bu bölümde bunlara kendin ulaşacaksın:
+
+- Kesirlerle yapılan işlemlerin anlamı, doğal sayılarla yapılan işlemlerin anlamı ile aynıdır.
+- Kesirlerle bölme işlemi, parçalara ayırma ve ölçme fikrine dayanır.
+- Bir doğal sayı 1'den büyük bir kesirle çarpıldığında sonuç bu sayıdan büyük, 1'den küçük bir kesirle çarpıldığında ise bu sayıdan küçük bir sayıdır.
 
 ---
 
-## 🎯 Bu bölümün sonunda…
+## 🎯 Süreç bileşenleri: Bu bölümde…
 
-- Bir doğal sayıyı ve bir kesri, bir kesirle **modelleyerek** çarpabileceksin.
-- Bir çokluğun **belirtilen kesir kadarını** bulabileceksin.
-- Bölme işleminin **"içinde kaç tane var?"** ve **"paylaştırma"** anlamlarını modelle gösterebileceksin.
-- Çarpma ve bölme sonucunun büyüklüğünü **işlem yapmadan tahmin edebileceksin**.
-- Kesirlerle çarpma ve bölme gerektiren **gerçek yaşam problemlerini** çözüp **kendin problem kurabileceksin**.
-
-**Kullanacağın beceriler:** matematiksel muhakeme, problem çözme, matematiksel temsil (model, sayı doğrusu, sembol), tahmin etme.
+| | Ne yapacaksın? |
+|---|---|
+| a | Problemlerde sayı ve işlem bileşenlerini belirleyeceksin. |
+| b | Verilenler ile istenenlerin hangi işlemi (çarpma mı, bölme mi?) gerektirdiğine karar vereceksin. |
+| c – ç | Şekil, şerit, alan modeli, sayı doğrusu gibi temsiller kullanıp problemi kendi cümlelerinle açıklayacaksın. |
+| d – e | Sonucu **0, ½ ve 1'e yakınlığı** kullanarak tahmin edecek, strateji geliştirip problemi çözeceksin. |
+| f – g | Çözümünü kontrol edecek, işe yaramayan stratejiyi değiştirecek, **kısa yolları** değerlendireceksin. |
+| ğ – h | Stratejilerini farklı problemlere genelleyecek ve genellemenin geçerliliğini değerlendireceksin. |
 
 ---
 
@@ -59,6 +76,10 @@ Doğal sayı **pay ile** çarpılır, payda aynı kalır.
 > 3 × ⅖ = (3 × 2)/5 = 6/5 = 1 ⅕
 
 Çarpmanın değişme özelliği burada da geçerlidir: 3 × ⅖ = ⅖ × 3
+
+> **Tartışalım:** 10 × ½ = 5 ve ½ × 10 = 5. Sonuçlar aynı, peki **anlamları** da aynı mı?
+> - 10 × ½ → "10 tane yarım" (tekrarlı toplama: ½ + ½ + … + ½)
+> - ½ × 10 → "10'un yarısı"
 
 ---
 
@@ -112,6 +133,14 @@ Model bize kuralı gösteriyor: **pay ile pay, payda ile payda çarpılır.**
 
 > ⅔ × ¾ = (2 × 3)/(3 × 4) = 6/12 = **½**
 
+**Modeli sembolle ilişkilendir:** Bir pizzanın ¾'ünün ⅓'ü pizzanın ne kadarıdır?
+Sembolik temsil: **⅓ × ¾**. Alan modelinde pizzayı 4 dikey, 3 yatay parçaya ayırırsan:
+
+- *Kesrin birimini (paydayı) nasıl buldun?* → Bütün 4 × 3 = **12** eş parçaya bölündü.
+- *Parçaların sayısını (payı) nasıl belirledin?* → İki kez taralı parça sayısı 1 × 3 = **3**.
+
+> ⅓ × ¾ = 3/12 = **¼** pizza
+
 ### Kolaylık: Önce sadeleştir
 Çarpmadan önce, herhangi bir **pay** ile herhangi bir **payda** sadeleştirilebilir:
 
@@ -141,29 +170,54 @@ Doğrusu: 7/3 × 3 = 21/3 = **7** ✔
 
 > **Tartışalım:** "Çarpma her zaman sayıyı büyütür." Bu cümleye katılıyor musun? Bir örnekle gerekçelendir.
 
+### 0, ½ ve 1'e yakınlık ile tahmin
+
+Bir kesrin hangi sayıya daha yakın olduğuna bak:
+
+```
+0 ────────────── ½ ────────────── 1
+↑                ↑                ↑
+1/10, 1/12       4/9, 5/9, 6/11   7/8, 9/10, 11/12
+```
+
+| İşlem | Tahmin | Gerçek sonuç |
+|---|---|---|
+| 3 ⅞ × 5/9 | 3 ⅞ ≈ 4, 5/9 ≈ ½ → **yaklaşık 2** | 155/72 = 2 11/72 (2'den biraz fazla) |
+| 12 × 9/10 | 9/10 ≈ 1 → **12'den biraz az** | 108/10 = 10 ⅘ |
+| 12 × 1/10 | 1/10 ≈ 0 → **çok küçük** | 12/10 = 1 ⅕ |
+
+Tahmin, hesapladığın sonucun **mantıklı olup olmadığını** kontrol etmeni sağlar.
+
 ---
 
 ## 5️⃣ Kesirlerle Bölme
 
-Bölmenin iki anlamı vardır, ikisini de modelle görelim.
+Doğal sayılarda olduğu gibi bölmenin **iki anlamı** vardır: **eşit gruplama (ölçme)** ve **paylaşım**. Önce doğal sayı ile kesir arasındaki bölmelerle bu anlamları modelle görelim.
 
-### a) "İçinde kaç tane var?" – Doğal sayıyı kesre bölme
-3 pizza var. Her çocuğa ¼ pizza verilecek. Kaç çocuğa pizza verilebilir?
-
-```
-[◔◔◔◔] [◔◔◔◔] [◔◔◔◔]   → her pizzada 4 tane çeyrek, 3 pizzada 12 çeyrek
-```
-
-> 3 ÷ ¼ = **12**
-
-### b) "Paylaştırma" – Kesri doğal sayıya bölme
-¾ litre ayran 3 bardağa eşit olarak paylaştırılıyor. Her bardağa kaç litre düşer?
+### a) Eşit gruplama (ölçme) – "İçinde kaç tane var?"
+Bir porsiyon kurabiye ⅓ kg'dır. 6 kg kurabiyeden kaç porsiyon elde edilir?
 
 ```
-[■■■□]  → 3 tane çeyrek, 3 bardağa birer çeyrek
+|  1 kg  |  1 kg  |  1 kg  |  1 kg  |  1 kg  |  1 kg  |
+|⅓|⅓|⅓ |⅓|⅓|⅓ |⅓|⅓|⅓ |⅓|⅓|⅓ |⅓|⅓|⅓ |⅓|⅓|⅓ |
+ → her kilogramda 3 porsiyon, 6 kilogramda 6 × 3 = 18 porsiyon
 ```
 
-> ¾ ÷ 3 = **¼** litre
+> 6 ÷ ⅓ = **18**
+
+Bir örnek daha: 3 pizza var, her çocuğa ¼ pizza verilecek → 3 ÷ ¼ = **12** çocuk
+
+### b) Paylaşım – "Her birine ne kadar düşer?"
+¼ litre meyve suyu 3 bardağa eşit olarak paylaştırılıyor. Her bardağa kaç litre düşer?
+
+```
+1 litre: [■|□|□|□]   ¼'lük parçayı 3 eş parçaya böl:
+         [▪▪▪|□|□|□] → bütün 4 × 3 = 12 eş parçaya bölünmüş olur
+```
+
+> ¼ ÷ 3 = **1/12** litre   (¼'ün 3 eş parçasından biri = ¼'ün ⅓'ü = ⅓ × ¼)
+
+Bir örnek daha: ¾ litre ayran 3 bardağa → ¾ ÷ 3 = **¼** litre
 
 ### c) Kesri kesre bölme – iki yöntem
 **Soru:** ¾ metre kurdeleden ⅛ metrelik kaç parça kesilir?
@@ -177,7 +231,8 @@ Bölmenin iki anlamı vardır, ikisini de modelle görelim.
  1/8  1/8  1/8  1/8  1/8  1/8     → 6 parça
 ```
 
-**Yöntem 2 – Birinci kesri yaz, ikinciyi ters çevirip çarp:**
+**Yöntem 2 – Kısa yol: Birinci kesri yaz, ikinciyi ters çevirip çarp:**
+*(Modelle anlamını kavradıktan sonra bu kısa yolu değerlendir.)*
 
 > ¾ ÷ ⅛ = ¾ × 8/1 = 24/4 = **6**
 
@@ -231,6 +286,13 @@ Bir bidonun ⅖'sinde 12 litre su vardır. Bidonun tamamı kaç litre alır?
 **Problem 6 – Alan**
 Kenar uzunlukları ¾ km ve ⅔ km olan dikdörtgen biçimindeki parkın alanı kaç km²'dir?
 > ¾ × ⅔ = 6/12 = **½ km²**
+
+**Problem 7 – Sürdürülebilirlik (rutin olmayan problem) ♻️**
+Okulda bir haftada toplanan atıkların ⅗'ü geri dönüştürülebilir. Geri dönüştürülebilir atıkların ½'si kâğıttır. Kâğıt atıkların miktarı 12 kg ise okulda bir haftada toplam kaç kg atık toplanmıştır?
+> Kâğıt atık, toplam atığın ½ × ⅗ = **3/10**'udur.
+> Toplamın 3/10'u 12 kg → 1/10'u 12 ÷ 3 = 4 kg → tamamı 4 × 10 = **40 kg**
+> 🔁 Kontrol: 40'ın ⅗'ü 24, 24'ün ½'si 12 ✔
+> 💬 Tartış: Okulumuzda geri dönüşümü artırmak için neler yapabiliriz?
 
 ---
 
@@ -303,14 +365,26 @@ Aşağıdaki çözümlerde hata var mı? Varsa bul ve düzelt.
 
 ---
 
+## 🔬 Performans Görevi Önerisi
+
+**"Evimizin/okulumuzun atıkları"** – Grubunla bir hafta boyunca evde veya okulda oluşan atıkları gözlemle.
+
+1. Atıkların ne kadarının geri dönüştürülebilir olduğunu **kesirlerle** ifade et.
+2. Topladığın verilerle kesirlerle **çarpma ve bölme gerektiren** en az 3 problem kur ve çöz.
+3. Problemlerini, çözümlerini ve atıkları azaltmaya yönelik önerilerini bir **rapor** olarak hazırlayıp sınıfa sun.
+
+**Meraklısına:** Kesirlerin tarihi Mısırlılara ve Babillilere dayanır. **Rhind Papirüsü**'nü araştır: Mısırlılar kesirleri nasıl yazıyordu?
+
+---
+
 ## 📋 Kendimi Değerlendiriyorum
 
 | Yapabiliyorum | 😀 | 😐 | 😟 |
 |---|---|---|---|
 | Kesirlerle çarpmayı model (şerit, alan) ile gösterebiliyorum | | | |
 | Bir çokluğun kesir kadarını ve kesri verilen bütünü bulabiliyorum | | | |
-| Bölmenin "kaç tane var" anlamını modelle açıklayabiliyorum | | | |
-| Çarpım ve bölümün büyüklüğünü önceden tahmin edebiliyorum | | | |
+| Bölmenin iki anlamını (eşit gruplama ve paylaşım) modelle açıklayabiliyorum | | | |
+| Sonucu 0, ½ ve 1'e yakınlığı kullanarak tahmin edebiliyorum | | | |
 | Problemi çözdükten sonra sonucu bağlama göre yorumlayabiliyorum | | | |
 | Kendi problemimi kurabiliyorum | | | |
 
@@ -320,6 +394,7 @@ Aşağıdaki çözümlerde hata var mı? Varsa bul ve düzelt.
 
 > - **Çarpma:** pay × pay, payda × payda. Tam sayılı kesirleri önce bileşik kesre çevir; önce sadeleştir, sonra çarp.
 > - **"…'ün kesri kadarı"** = çarpma. **Kesri verilip bütün sorulursa** = bölme.
-> - **Bölme:** Birinci kesir aynen yazılır, **ikinci kesir ters çevrilip** çarpılır (ya da paydalar eşitlenip paylar bölünür).
+> - **Bölme**, parçalara ayırma ve ölçme fikrine dayanır: **eşit gruplama** ("içinde kaç tane var?") ve **paylaşım** ("her birine ne kadar düşer?").
+> - Kısa yol: Birinci kesir aynen yazılır, **ikinci kesir ters çevrilip** çarpılır (ya da paydalar eşitlenip paylar bölünür).
 > - 1'den küçük sayıyla **çarpınca küçülür**, 1'den küçük sayıya **bölünce büyür**.
 > - Sonucu her zaman **problemin bağlamına göre yorumla.**
