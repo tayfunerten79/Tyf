@@ -105,6 +105,13 @@ details.topic[open] summary::before{transform:rotate(90deg)}
 .mats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:800;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20}
 .toast.on{opacity:1}
+.viewer{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column}.viewer.on{display:flex}
+.viewer header{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.viewer header b{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer .vbody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:color-mix(in srgb,var(--line) 60%,var(--bg));padding:10px}
+.vpage{margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.25);position:relative}.vpage canvas{display:block;width:100%;height:100%}
+.vpage span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#888;font-size:13px}
+.viewer .vbody>img,.viewer .vbody>video{display:block;max-width:100%;margin:0 auto}.viewer pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px}
 .modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}.modal.on{display:flex}.modal>div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:420px;width:100%}.modal p{margin:0 0 16px;font-weight:600}
 .lock[hidden]{display:none}
 .lock{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;font:800 18px Nunito,sans-serif;color:var(--mute);z-index:40}
@@ -127,6 +134,7 @@ details.topic[open] summary::before{transform:rotate(90deg)}
   <main id="view"></main>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Dosya görüntüleyici"><header><button class="ghost sm" id="vClose" aria-label="Kapat">✕ Kapat</button><b id="vTitle"></b><span class="small mute" id="vInfo"></span><span class="row" id="vZoom" style="gap:4px" hidden><button class="ghost sm" id="vOut" aria-label="Küçült">−</button><button class="ghost sm" id="vIn" aria-label="Büyüt">+</button></span><button class="sm" id="vDl">İndir</button></header><div class="vbody" id="vBody"></div></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div><p id="modalMsg" style="white-space:pre-line"></p><div class="row" style="justify-content:flex-end"><button class="ghost" id="modalNo">Vazgeç</button><button class="pri" id="modalYes">Evet</button></div></div></div>
 <div class="lock" id="lock" hidden>Veriler yükleniyor…</div>
 
@@ -394,7 +402,7 @@ soz(){
 },
 dosya(){
   const fs=S.files,q=fold(fileQ);
-  const list=fs.filter(f=>(fileCls==='all'||(fileCls==='gen'?!f.classId:f.classId===fileCls))&&(!q||fold(f.name+' '+(f.note||'')).includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const list=fs.filter(f=>(fileCls==='all'||(fileCls==='gen'?!f.classId:f.classId===fileCls))&&(!q||fold(f.name+' '+(f.note||'')).includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.name.localeCompare(b.name,'tr',{numeric:true}));
   const segs=[['all','Tümü'],['gen','Genel'],...S.classes.map(c=>[c.id,c.name])];
   const u=fileUsage;
   return `<div class="card"><h2>Dosya ekle</h2>
@@ -415,7 +423,7 @@ dosya(){
     ${list.length?`<div>${list.map(f=>{const url=f.link||('/_blob/'+f.aid),img=!f.link&&/^image\//.test(f.type),ext=f.link?linkKind(f.link):(f.name.split('.').pop()||'').slice(0,4).toUpperCase();return `<div class="file"><div class="ic">${img?`<img src="${esc(url)}" alt="" loading="lazy">`:esc(ext||'DOSYA')}</div>
       <div class="meta"><input value="${esc(f.name)}" data-fname="${f.id}" aria-label="dosya adı"><span class="small mute">${f.link?esc(linkHost(f.link)):fmtSize(f.size)} · ${fmt(f.date)}${f.note?' · '+esc(f.note):''}</span></div>
       <select data-fcls="${f.id}" aria-label="sınıf"><option value="">Genel</option>${S.classes.map(c=>`<option value="${c.id}" ${c.id===f.classId?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
-      <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Aç</a>${ASSETS||f.link?`<button class="del" data-act="delFile" data-f="${f.id}" aria-label="${f.link?'bağlantıyı':'dosyayı'} sil">✕</button>`:''}</div>`}).join('')}</div>`:`<div class="empty">${fs.length?'Bu filtrede dosya yok.':'Henüz dosya ya da bağlantı eklenmedi.'}</div>`}
+      ${f.link?`<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Aç</a>`:`<button data-act="openFile" data-f="${f.id}">Aç</button>`}${ASSETS||f.link?`<button class="del" data-act="delFile" data-f="${f.id}" aria-label="${f.link?'bağlantıyı':'dosyayı'} sil">✕</button>`:''}</div>`}).join('')}</div>`:`<div class="empty">${fs.length?'Bu filtrede dosya yok.':'Henüz dosya ya da bağlantı eklenmedi.'}</div>`}
   </div>`;
 },
 ayar(){
@@ -476,6 +484,54 @@ async function uploadFiles(files){
   if(bad.length)await ask(`${ok} dosya yüklendi. Yüklenemeyenler:\n• `+bad.join('\n• '),'Tamam');else toast(ok+' dosya yüklendi');
   refreshUsage();
 }
+/* uygulama içi dosya görüntüleyici (PDF: pdf.js, jsDelivr'den) */
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
+let pdfLib=null,vDoc=null,vFile=null,vZoom=1,vObs=null,vGen=0,vBlob=null;
+async function loadPdfLib(){if(pdfLib)return pdfLib;const w=await import(PDFJS+'pdf.worker.min.mjs');globalThis.pdfjsWorker=w;pdfLib=await import(PDFJS+'pdf.min.mjs');pdfLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.mjs';return pdfLib}
+const $v=i=>document.getElementById(i);
+async function fetchBlob(f,onp){const r=await fetch('/_blob/'+f.aid);if(!r.ok)throw new Error('HTTP '+r.status);const tot=+r.headers.get('content-length')||f.size||0;if(!r.body||!onp)return await r.blob();const rd=r.body.getReader(),ch=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;onp(got,tot)}return new Blob(ch,{type:f.type})}
+function closeViewer(){vGen++;$v('viewer').classList.remove('on');document.body.style.overflow='';if(vObs){vObs.disconnect();vObs=null}if(vDoc){vDoc.destroy();vDoc=null}$v('vBody').innerHTML='';vBlob=null;vFile=null}
+async function openViewer(f){
+  if(!f)return;const g=++vGen;vFile=f;vZoom=1;vBlob=null;
+  $v('vTitle').textContent=f.name;$v('vInfo').textContent='';$v('vZoom').hidden=true;
+  const body=$v('vBody');body.innerHTML='<p class="mute" id="vLoad" style="text-align:center;margin-top:30vh">Açılıyor…</p>';
+  $v('viewer').classList.add('on');document.body.style.overflow='hidden';
+  try{
+    const blob=await fetchBlob(f,(a,t)=>{const l=$v('vLoad');if(l&&g===vGen)l.textContent=t?`İndiriliyor… %${Math.min(100,Math.round(a/t*100))} (${fmtSize(a)} / ${fmtSize(t)})`:`İndiriliyor… ${fmtSize(a)}`});
+    if(g!==vGen)return;vBlob=blob;
+    if(/pdf/.test(f.type)){
+      $v('vLoad').textContent='Sayfalar hazırlanıyor…';
+      const lib=await loadPdfLib();if(g!==vGen)return;
+      vDoc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,useSystemFonts:true,disableFontFace:false}).promise;if(g!==vGen)return;
+      $v('vZoom').hidden=false;await layoutPdf(g);
+    }else if(/^image\//.test(f.type)){body.innerHTML='';const im=new Image();im.alt=f.name;im.src=URL.createObjectURL(blob);body.append(im)}
+    else if(/^video\//.test(f.type)){body.innerHTML='';const v=document.createElement('video');v.controls=true;v.playsInline=true;v.src=URL.createObjectURL(blob);body.append(v)}
+    else{const t=await blob.text();body.innerHTML='';const pre=document.createElement('pre');pre.textContent=t;body.append(pre)}
+  }catch(e){if(g!==vGen)return;console.error(e);body.innerHTML='';const p=document.createElement('p');p.className='empty';p.textContent='Dosya görüntülenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin ya da “İndir” ile telefonunuza kaydedin.';body.append(p)}
+}
+async function layoutPdf(g){
+  const body=$v('vBody');if(vObs)vObs.disconnect();body.innerHTML='';
+  const n=vDoc.numPages,W=Math.min(body.clientWidth-20,1000)*vZoom;$v('vInfo').textContent=`${n} sayfa`;
+  const p1=await vDoc.getPage(1);if(g!==vGen)return;const r0=p1.getViewport({scale:1});
+  const divs=[];for(let i=1;i<=n;i++){const d=document.createElement('div');d.className='vpage';d.dataset.p=i;d.style.width=W+'px';d.style.height=Math.round(W*r0.height/r0.width)+'px';d.innerHTML=`<span>Sayfa ${i}</span>`;body.append(d);divs.push(d)}
+  const live=new Set();
+  vObs=new IntersectionObserver(es=>{es.forEach(e=>{const d=e.target;if(e.isIntersecting){if(!live.has(d)){live.add(d);renderPage(d,W,g)}}else if(live.has(d)){live.delete(d);const c=d.querySelector('canvas');if(c){c.width=c.height=0;c.remove()}d.dataset.r=''}});
+    const vis=es.filter(e=>e.isIntersecting).map(e=>+e.target.dataset.p);if(vis.length)$v('vInfo').textContent=`Sayfa ${Math.min(...vis)} / ${n}`},{root:body,rootMargin:'600px 0px'});
+  divs.forEach(d=>vObs.observe(d));
+}
+async function renderPage(d,W,g){
+  if(d.dataset.r)return;d.dataset.r='1';
+  try{const pg=await vDoc.getPage(+d.dataset.p);if(g!==vGen||!d.isConnected)return;const v1=pg.getViewport({scale:1}),sc=W/v1.width,vp=pg.getViewport({scale:sc});
+    d.style.height=Math.round(vp.height)+'px';const dpr=Math.min(window.devicePixelRatio||1,2),c=document.createElement('canvas');c.width=Math.floor(vp.width*dpr);c.height=Math.floor(vp.height*dpr);
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp,transform:dpr!==1?[dpr,0,0,dpr,0,0]:null}).promise;
+    if(g!==vGen||!d.isConnected||!d.dataset.r){c.width=c.height=0;return}d.querySelector('span')?.remove();d.querySelector('canvas')?.remove();d.append(c)}
+  catch(e){d.dataset.r='';console.error(e)}
+}
+async function zoomPdf(k){if(!vDoc)return;const b=$v('vBody'),fr=b.scrollTop/(b.scrollHeight||1);vZoom=Math.max(.5,Math.min(3,vZoom*k));await layoutPdf(vGen);b.scrollTop=fr*b.scrollHeight}
+document.getElementById('vClose').onclick=closeViewer;
+document.getElementById('vIn').onclick=()=>zoomPdf(1.25);document.getElementById('vOut').onclick=()=>zoomPdf(.8);
+document.getElementById('vDl').onclick=async()=>{const f=vFile;if(!f)return;try{const b=vBlob||await fetchBlob(f);if(await downloadBlob(f.name,b))toast('Dosya indirildi')}catch(e){toast('İndirilemedi, tekrar deneyin')}};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$v('viewer').classList.contains('on'))closeViewer()});
 let yokMode='al',repFrom='',repTo='',repSid=null,repAll=false;
 const longDate=ds=>new Date(ds+'T00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
 function repRange(c){const ds=Object.keys(S.attendance[c.id]||{}).sort();return[repFrom||ds[0]||today(),repTo||today()]}
@@ -641,6 +697,7 @@ view.addEventListener('click',async e=>{
     case'yokMode':yokMode=D.v;break;
     case'repSel':repSid=D.s;break;
     case'repReset':break;
+    case'openFile':openViewer(S.files.find(x=>x.id===D.f));return;
     case'fileCls':fileCls=D.v;break;
     case'delFile':{const f=S.files.find(x=>x.id===D.f);if(!f)return;if(!await ask(f.link?`“${f.name}” bağlantısı listeden kaldırılsın mı? Drive'daki dosya silinmez.`:`“${f.name}” kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`,f.link?'Evet, kaldır':'Evet, sil'))return;const a=f.link?null:await assetsNs();try{if(a)await a.delete(f.aid)}catch(e){if(!(e&&e.code==='not_uploader')){toast('Silinemedi: '+((e&&ERRS[e.code])||'tekrar deneyin'));return}}S.files=S.files.filter(x=>x!==f);toast('Dosya silindi');refreshUsage();break}
     case'vcfCancel':vcfM=null;vcfInfo=null;break;
@@ -733,6 +790,9 @@ view.addEventListener('input',e=>{
   document.getElementById('ca').textContent=f1(avg(c.students.map(s=>studentPct(c,s.id)).filter(v=>v!=null)));
 });
 
+async function downloadBlob(name,blob){
+  if(IN_ART){const d=await window.claude.use('downloads');if(!d){toast('Bu görünümde dosya indirilemiyor');return false}try{await d.save({filename:name,data:blob});return true}catch(e){toast('İndirme iptal edildi');return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true}
 async function download(name,text,type){
   if(IN_ART){const d=await window.claude.use('downloads');if(!d){toast('Bu görünümde dosya indirilemiyor');return false}try{await d.save({filename:name,data:new Blob([text],{type})});return true}catch(e){toast('İndirme iptal edildi');return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true}
