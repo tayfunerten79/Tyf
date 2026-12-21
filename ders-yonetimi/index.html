@@ -301,6 +301,11 @@ ogrenci(){
 },
 yoklama(){
   const c=cls();if(!c)return noClass();
+  const seg=`<div class="row noprint" style="margin-bottom:14px"><span class="seg" role="group" aria-label="Yoklama bölümü"><button data-act="yokMode" data-v="al" aria-pressed="${yokMode==='al'}">Yoklama al</button><button data-act="yokMode" data-v="veli" aria-pressed="${yokMode==='veli'}">Veli raporu</button></span></div>`;
+  if(yokMode==='veli')return seg+veliView(c);
+  return seg+VIEWS.yoklamaAl(c);
+},
+yoklamaAl(c){
   const day=(S.attendance[c.id]||{})[attDate]||{};
   const st=sorted(c);const cnt={V:0,Y:0,I:0,G:0};st.forEach(s=>cnt[day[s.id]||'V']++);
   const taken=Object.keys(S.attendance[c.id]||{}).sort().reverse();
@@ -411,6 +416,40 @@ function leavesCard(){
   </tbody></table></div><p class="small mute">İş günü: hafta içi ders günleri (Ayarlar'daki gün sayısına göre). Resmî tatiller ayrıca düşülmez.</p>`:'<div class="empty" style="margin-top:14px">Henüz kayıt yok.</div>'}
   </div>`;
 }
+let yokMode='al',repFrom='',repTo='',repSid=null,repAll=false;
+const longDate=ds=>new Date(ds+'T00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
+function repRange(c){const ds=Object.keys(S.attendance[c.id]||{}).sort();return[repFrom||ds[0]||today(),repTo||today()]}
+function absList(c,sid,from,to){const a=S.attendance[c.id]||{},o={Y:[],G:[],I:[]};Object.keys(a).sort().forEach(d=>{if(d<from||d>to)return;const v=a[d][sid];if(o[v])o[v].push(d)});return o}
+function reportText(c,s,from,to){
+  const o=absList(c,s.id,from,to),st=S.settings,ders=st.subject||'ders';
+  const okul=st.school?st.school+' ':'';
+  const L=[`Sayın Veli,`,'',
+   `${okul}${c.name} sınıfı ${s.no?s.no+' numaralı ':''}öğrencimiz ${s.name}, ${longDate(from)} – ${longDate(to)} tarihleri arasında ${ders} dersine ${o.Y.length?`${o.Y.length} gün katılmamış`:'devamsızlık yapmadan katılmış'}${o.G.length?`, ${o.G.length} gün derse geç kalmıştır`:o.Y.length?'tır':'tır'}.`];
+  if(o.Y.length)L.push('','Derse katılmadığı günler:',...o.Y.map(d=>'• '+longDate(d)));
+  if(o.G.length)L.push('','Derse geç kaldığı günler:',...o.G.map(d=>'• '+longDate(d)));
+  if(o.I.length)L.push('',`İzinli sayılan günler (${o.I.length}):`,...o.I.map(d=>'• '+longDate(d)));
+  L.push('','Bilgilerinize sunar, iyi günler dilerim.','',st.teacher||'',`${ders} Öğretmeni`);
+  return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+const waHref=t=>'https://wa.me/?text='+encodeURIComponent(t);
+function veliView(c){
+  const [from,to]=repRange(c),st=sorted(c);
+  const rows=st.map(s=>({s,o:absList(c,s.id,from,to)})),withAbs=rows.filter(r=>r.o.Y.length||r.o.G.length);
+  const show=(repAll?rows:withAbs).sort((a,b)=>b.o.Y.length-a.o.Y.length||b.o.G.length-a.o.G.length||(+a.s.no||0)-(+b.s.no||0));
+  if(!show.some(r=>r.s.id===repSid))repSid=show[0]?.s.id||null;
+  const sel=repSid&&c.students.find(s=>s.id===repSid),txt=sel?reportText(c,sel,from,to):'';
+  return `<div class="card" style="margin-bottom:16px"><h2>Veli raporu · ${esc(c.name)}</h2>
+    <div class="row"><label>Başlangıç<input type="date" id="repFrom" value="${from}"></label><label>Bitiş<input type="date" id="repTo" value="${to}"></label>
+    <label style="flex-direction:row;align-items:center;gap:8px;display:flex;font-size:14px"><input type="checkbox" class="chk" id="repAll" ${repAll?'checked':''}> Devamsızlığı olmayanları da göster</label></div>
+    <p class="small mute" style="margin:10px 0 0">Bu aralıkta devamsızlığı veya geç kalması olan ${withAbs.length} öğrenci var. Mesajı göndermeden önce düzenleyebilirsiniz; WhatsApp açıldığında kişiyi siz seçersiniz.</p></div>
+  ${!show.length?'<div class="empty">Bu tarih aralığında devamsızlığı olan öğrenci yok.</div>':`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start">
+    <div class="card"><h3>Öğrenciler</h3><ul class="list">${show.map(({s,o})=>`<li><button class="${s.id===repSid?'pri':'ghost'}" style="flex:1;justify-content:space-between" data-act="repSel" data-s="${s.id}" aria-pressed="${s.id===repSid}"><span>${esc(s.no)} ${esc(s.name)}</span><span>${o.Y.length?`${o.Y.length} gün yok`:''}${o.Y.length&&o.G.length?' · ':''}${o.G.length?`${o.G.length} geç`:''}${!o.Y.length&&!o.G.length?'—':''}</span></button></li>`).join('')}</ul></div>
+    <div class="card"><h3>${esc(sel.name)} için mesaj</h3>
+      <textarea id="repText" style="min-height:320px" aria-label="Veli mesajı">${esc(txt)}</textarea>
+      <div class="row" style="margin-top:10px"><button class="pri" data-act="repCopy">Kopyala</button><a class="btn" id="repWa" href="${esc(waHref(txt))}" target="_blank" rel="noopener">WhatsApp'ta gönder</a><button class="ghost" data-act="repDl">İndir (.txt)</button><button class="ghost" data-act="repReset">Metni sıfırla</button></div>
+      <div class="sep"></div><button class="ghost sm" data-act="repAllDl">Listedeki ${show.length} öğrencinin raporlarını tek dosya indir</button>
+    </div></div>`}`;
+}
 function dueTag(n){return n<0?`<span class="tag bad">${-n} gün geçti</span>`:n===0?'<span class="tag warn">bugün</span>':n===1?'<span class="tag warn">yarın</span>':`<span class="tag">${n} gün kaldı</span>`}
 function watchList(){
   const rows=[];
@@ -423,7 +462,7 @@ function watchList(){
 /* ---------- olaylar ---------- */
 const view=document.getElementById('view');
 document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;history.replaceState(null,'','#'+tab);render();window.scrollTo(0,0)}});
-document.getElementById('classSel').addEventListener('change',e=>{S.activeClass=e.target.value;picked=null;save();render()});
+document.getElementById('classSel').addEventListener('change',e=>{S.activeClass=e.target.value;picked=null;repSid=null;save();render()});
 
 view.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),c=cls();
@@ -445,6 +484,12 @@ view.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=cls(),D=b.dataset;
   switch(a){
     case'goto':tab=D.v;history.replaceState(null,'','#'+tab);break;
+    case'yokMode':yokMode=D.v;break;
+    case'repSel':repSid=D.s;break;
+    case'repReset':break;
+    case'repCopy':{const t=document.getElementById('repText').value;try{await navigator.clipboard.writeText(t);toast('Mesaj kopyalandı')}catch(_){document.getElementById('repText').select();toast('Kopyalanamadı; metin seçildi, elle kopyalayın')}return}
+    case'repDl':{const s=c.students.find(x=>x.id===repSid);if(await download(`${c.name}-${s.no||''}-${s.name}-devamsizlik.txt`.replace(/[\\/:*?"<>|]/g,'-'),document.getElementById('repText').value,'text/plain'))toast('İndirildi');return}
+    case'repAllDl':{const [f,t]=repRange(c);const list=sorted(c).filter(s=>{const o=absList(c,s.id,f,t);return repAll||o.Y.length||o.G.length});const txt=list.map(s=>reportText(c,s,f,t)).join('\n\n────────────────────\n\n');if(await download(`${c.name}-veli-devamsizlik-raporlari.txt`.replace(/[\\/]/g,'-'),txt,'text/plain'))toast(list.length+' rapor indirildi');return}
     case'gotoIzin':tab='program';history.replaceState(null,'','#program');render();document.getElementById('izin').scrollIntoView();return;
     case'setClass':S.activeClass=D.c;break;
     case'yoklamaAc':S.activeClass=D.c;attDate=today();tab='yoklama';history.replaceState(null,'','#'+tab);break;
@@ -490,6 +535,8 @@ view.addEventListener('click',async e=>{
 view.addEventListener('change',e=>{
   const t=e.target,D=t.dataset,c=cls();
   if(t.id==='attDate'){attDate=t.value||today();return render()}
+  if(t.id==='repFrom'||t.id==='repTo'){if(t.id==='repFrom')repFrom=t.value;else repTo=t.value;const [f,to]=repRange(c);if(f>to){toast('Başlangıç bitişten sonra olamaz')}return render()}
+  if(t.id==='repAll'){repAll=t.checked;return render()}
   if(t.id==='importFile')return importJSON(t.files[0]);
   if(D.sched){if(t.value)S.schedule[D.sched]={classId:t.value,note:S.schedule[D.sched]?.note||''};else delete S.schedule[D.sched];save();return render()}
   if(D.schednote){S.schedule[D.schednote].note=t.value;}
@@ -508,6 +555,7 @@ view.addEventListener('change',e=>{
 });
 
 view.addEventListener('input',e=>{
+  if(e.target.id==='repText'){const a=document.getElementById('repWa');if(a)a.href=waHref(e.target.value);return}
   const t=e.target;if(!t.dataset.score)return;const ex=S.exams.find(x=>x.id===t.dataset.score),c=cls();
   if(t.value==='')delete ex.scores[t.dataset.s];else ex.scores[t.dataset.s]=+t.value;
   t.classList.toggle('low',t.value!==''&&+t.value/ex.max*100<50);
