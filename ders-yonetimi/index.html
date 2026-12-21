@@ -71,6 +71,8 @@ td.n,th.n{text-align:center}
 .att button[aria-pressed=true].Y{background:var(--red);border-color:var(--red);color:#fff}
 .att button[aria-pressed=true].I{background:var(--blue);border-color:var(--blue);color:#fff}
 .att button[aria-pressed=true].G{background:var(--yel);border-color:var(--yel);color:#14213d}
+.pmc{width:44px;min-height:36px;padding:0;justify-content:center;border-width:1px;border-color:var(--line);font-size:16px}
+.pmc.P{background:var(--grn);border-color:var(--grn);color:#fff}.pmc.H{background:color-mix(in srgb,var(--grn) 35%,var(--bg));border-color:var(--grn);color:var(--grnT)}.pmc.M{background:var(--red);border-color:var(--red);color:#fff}
 .score{width:70px;text-align:center;min-height:32px;padding:2px 4px}
 .score.low{border-color:var(--red);color:var(--redT)}
 .chk{width:20px;height:20px;min-height:0;accent-color:var(--grn);cursor:pointer}
@@ -113,7 +115,7 @@ details.topic[open] summary::before{transform:rotate(90deg)}
 const KEY='dersYonetimi.v1';
 const DAYS=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 const COLORS=['#2f7de1','#2fa955','#e07b24','#8e5bd6','#d64545','#1aa3a3','#c2a000','#d6489a'];
-const TABS=[['panel','Panel'],['program','Ders Programı'],['ogrenci','Öğrenciler'],['yoklama','Yoklama'],['konu','Konular'],['odev','Ödevler'],['not','Notlar'],['ayar','Ayarlar']];
+const TABS=[['panel','Panel'],['program','Ders Programı'],['ogrenci','Öğrenciler'],['yoklama','Yoklama'],['konu','Konular'],['odev','Ödevler'],['not','Notlar'],['arti','Artı/Eksi'],['ayar','Ayarlar']];
 const ATT={V:'Var',Y:'Yok',I:'İzinli',G:'Geç'};
 
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -138,17 +140,18 @@ function seed(){
       t('MAT.6.1.7','Kesirlerle çarpma ve bölme',['Doğal sayı ile kesrin çarpımı','Bir çokluğun belirtilen kesir kadarı','Kesir ile kesrin çarpımı','Çarpımı tahmin et (0, ½, 1)','Kesirlerle bölme','Gerçek yaşam problemleri','Hata avcısı ve problem kurma','Performans görevi'],
         [['Konu anlatımı (PDF)','../matematik-6/kesirlerde-carpma-ve-bolme.pdf'],['Çarpma alan modeli','../matematik-6/kesir-carpma-modeli.html'],['Bölme modeli','../matematik-6/kesir-bolme-modeli.html']])
     ],
-    coverage:{},homework:[],exams:[],attendance:{}};
+    coverage:{},homework:[],exams:[],attendance:{},pm:[]};
 }
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||S.v!==1)S=seed();
+const norm=()=>{if(!Array.isArray(S.pm))S.pm=[]};norm();
 let tab=(location.hash.slice(1)||'panel');
 if(!TABS.some(t=>t[0]===tab))tab='panel';
 let attDate=today();
 
 /* Kayıt: her zaman bu tarayıcıya; claude.ai'de yayınlandıysa ayrıca buluta (db, yalnızca sahibi okur/yazar) */
-const DBKEYS=['settings','classes','schedule','topics','coverage','homework','exams','attendance','meta'];
+const DBKEYS=['settings','classes','schedule','topics','coverage','homework','exams','attendance','pm','meta'];
 const IN_ART=!!(window.claude&&window.claude.use);
 let DB=null,written={},writing={},again={};
 const part=k=>k==='meta'?{v:S.v,activeClass:S.activeClass}:S[k];
@@ -174,7 +177,7 @@ async function cloudInit(){
     if(done)return;
     if(!snap.docs.length&&snap.metadata&&snap.metadata.fromCache){clearTimeout(timer);return fail('Çevrimdışı görünüyorsunuz. Değişiklikler şimdilik yalnızca bu cihazda saklanıyor.')}
     const got={};snap.docs.forEach(d=>{const x=d.data();if(x&&typeof x.json==='string'){got[d.id]=x.json}});
-    if(got.classes){for(const k of DBKEYS){if(!got[k])continue;const v=JSON.parse(got[k]);if(k==='meta'){S.v=v.v;S.activeClass=v.activeClass}else S[k]=v;written[k]=got[k]}}
+    if(got.classes){for(const k of DBKEYS){if(!got[k])continue;const v=JSON.parse(got[k]);if(k==='meta'){S.v=v.v;S.activeClass=v.activeClass}else S[k]=v;written[k]=got[k]}norm()}
     clearTimeout(timer);done=true;DB=db;lock.hidden=true;render();
   }catch(e){clearTimeout(timer);fail('Bulut kaydı açılamadı. Değişiklikler şimdilik yalnızca bu cihazda saklanıyor.')}
 }
@@ -193,6 +196,8 @@ function hwRate(c,sid){const h=S.homework.filter(x=>x.classId===c.id&&daysUntil(
 function examPct(e,sid){const v=e.scores[sid];return v===undefined||v===''?null:+v/(+e.max||100)*100}
 function studentPct(c,sid){return avg(S.exams.filter(e=>e.classId===c.id).map(e=>examPct(e,sid)).filter(v=>v!=null))}
 function examAvg(e){const c=cls(e.classId);return avg(sorted(c).map(s=>e.scores[s.id]).filter(v=>v!==undefined&&v!=='').map(Number))}
+const PM={'':['','—'],P:['+','artı'],H:['½','yarım artı'],M:['−','eksi']},PMNEXT={'':'P',P:'H',H:'M',M:''};
+function pmStat(c,sid){let p=0,h=0,m=0;S.pm.filter(x=>x.classId===c.id).forEach(x=>{const v=x.marks[sid];if(v==='P')p++;else if(v==='H')h++;else if(v==='M')m++});const n=p+h+m;return{p,h,m,pct:n?(p+h/2)/n*100:null}}
 function progress(c){const all=S.topics.flatMap(t=>t.items);if(!all.length)return 0;const cv=S.coverage[c.id]||{};return all.filter(i=>cv[i.id]).length/all.length*100}
 function topicProgress(c,t){if(!t.items.length)return 0;const cv=S.coverage[c.id]||{};return t.items.filter(i=>cv[i.id]).length/t.items.length*100}
 
@@ -263,8 +268,8 @@ ogrenci(){
   </div>`:''}
   </div>
   ${c?`<div class="card" style="margin-top:16px"><h2>${esc(c.name)} öğrenci listesi</h2>
-    ${c.students.length?`<div class="tbl"><table><thead><tr><th class="n">No</th><th>Ad Soyad</th><th class="n">Devamsızlık</th><th class="n">Geç</th><th class="n">Ödev teslim</th><th class="n">Not ort. (%)</th><th>Öğretmen notu</th><th></th></tr></thead><tbody>
-    ${sorted(c).map(s=>{const a=absences(c,s.id),h=hwRate(c,s.id),p=studentPct(c,s.id);return `<tr><td class="n"><input value="${esc(s.no)}" data-sno="${s.id}" style="width:64px;text-align:center" aria-label="numara"></td><td><input value="${esc(s.name)}" data-sname="${s.id}" aria-label="ad soyad"></td><td class="n">${a.y}${a.i?` <span class="mute small">(+${a.i} izinli)</span>`:''}</td><td class="n">${a.g}</td><td class="n">${h==null?'–':'%'+Math.round(h)}</td><td class="n">${p==null?'–':`<span class="tag ${p<50?'bad':p<70?'warn':'ok'}">${f1(p)}</span>`}</td><td><input value="${esc(s.memo||'')}" data-smemo="${s.id}" placeholder="—" aria-label="öğretmen notu"></td><td><button class="del" data-act="delStudent" data-s="${s.id}" aria-label="öğrenciyi sil">✕</button></td></tr>`}).join('')}
+    ${c.students.length?`<div class="tbl"><table><thead><tr><th class="n">No</th><th>Ad Soyad</th><th class="n">Devamsızlık</th><th class="n">Geç</th><th class="n">Ödev teslim</th><th class="n">Not ort. (%)</th><th class="n">Artı/eksi</th><th>Öğretmen notu</th><th></th></tr></thead><tbody>
+    ${sorted(c).map(s=>{const a=absences(c,s.id),h=hwRate(c,s.id),p=studentPct(c,s.id),pm=pmStat(c,s.id);return `<tr><td class="n"><input value="${esc(s.no)}" data-sno="${s.id}" style="width:64px;text-align:center" aria-label="numara"></td><td><input value="${esc(s.name)}" data-sname="${s.id}" aria-label="ad soyad"></td><td class="n">${a.y}${a.i?` <span class="mute small">(+${a.i} izinli)</span>`:''}</td><td class="n">${a.g}</td><td class="n">${h==null?'–':'%'+Math.round(h)}</td><td class="n">${p==null?'–':`<span class="tag ${p<50?'bad':p<70?'warn':'ok'}">${f1(p)}</span>`}</td><td class="n">${pm.p+pm.h+pm.m?`<span class="small"><b style="color:var(--grnT)">+${f1(pm.p+pm.h/2)}</b> <b style="color:var(--redT)">−${pm.m}</b></span>`:'–'}</td><td><input value="${esc(s.memo||'')}" data-smemo="${s.id}" placeholder="—" aria-label="öğretmen notu"></td><td><button class="del" data-act="delStudent" data-s="${s.id}" aria-label="öğrenciyi sil">✕</button></td></tr>`}).join('')}
     </tbody></table></div>`:'<div class="empty">Bu sınıfta henüz öğrenci yok. Yukarıdan tek tek veya toplu ekleyebilirsiniz.</div>'}
   </div>`:''}`;
 },
@@ -318,6 +323,17 @@ not(){
     <tr><th colspan="2">Sınıf ortalaması</th>${ex.map(e=>`<th class="n" id="ea-${e.id}">${f1(examAvg(e))}</th>`).join('')}<th class="n" id="ca">${f1(avg(st.map(s=>studentPct(c,s.id)).filter(v=>v!=null)))}</th></tr>
   </tbody></table></div><p class="small mute">50’nin altındaki (yüzde olarak) notlar kırmızı görünür. Öğrenci ortalaması, her sınavın 100’e çevrilmiş puanlarının ortalamasıdır.</p>`}</div>`;
 },
+arti(){
+  const c=cls();if(!c)return noClass();
+  const cols=S.pm.filter(x=>x.classId===c.id).sort((a,b)=>a.date.localeCompare(b.date)),st=sorted(c);
+  return `<div class="card noprint" style="margin-bottom:16px"><h2>Artı/eksi sütunu ekle · ${esc(c.name)}</h2>
+    <form class="row" data-form="addPm"><label style="flex:1 1 220px">Ad<input name="name" required value="Sınıf içi performans"></label><label>Tarih<input type="date" name="date" value="${today()}"></label><button class="pri">Sütun ekle</button></form>
+    <p class="small mute" style="margin:10px 0 0">Kutuya her dokunuşta sırayla değişir: boş → <b>+</b> → <b>½</b> (yarım artı) → <b>−</b> → boş.</p></div>
+  <div class="card"><h2>Artı/eksi çizelgesi · ${esc(c.name)}</h2>
+  ${!st.length?'<div class="empty">Önce öğrenci ekleyin.</div>':!cols.length?'<div class="empty">Henüz artı/eksi sütunu yok. Yukarıdan ekleyin.</div>':`<div class="tbl"><table><thead><tr><th class="n">No</th><th>Ad Soyad</th>${cols.map(x=>`<th class="n">${esc(x.name)}<div class="small mute">${fmt(x.date)}</div><button class="del sm" data-act="delPm" data-p="${x.id}" aria-label="sütunu sil">✕</button></th>`).join('')}<th class="n">+</th><th class="n">½</th><th class="n">−</th><th class="n">Puan (%)</th></tr></thead><tbody>
+    ${st.map(s=>{const t=pmStat(c,s.id);return `<tr><td class="n">${esc(s.no)}</td><td>${esc(s.name)}</td>${cols.map(x=>{const v=x.marks[s.id]||'';return `<td class="n"><button class="pmc ${v}" data-act="pm" data-p="${x.id}" data-s="${s.id}" aria-label="${esc(s.name)} ${esc(x.name)}: ${PM[v][1]}">${PM[v][0]}</button></td>`}).join('')}<td class="n" id="pp-${s.id}">${t.p}</td><td class="n" id="ph-${s.id}">${t.h}</td><td class="n" id="pn-${s.id}">${t.m}</td><td class="n"><b id="pc-${s.id}">${f1(t.pct)}</b></td></tr>`}).join('')}
+  </tbody></table></div><p class="small mute">Puan: artı 1, yarım artı 0,5, eksi 0 sayılır; işaretlenen kutuların ortalaması alınır. Boş kutular hesaba katılmaz.</p>`}</div>`;
+},
 ayar(){
   const st=S.settings;
   return `<div class="grid g2">
@@ -357,6 +373,7 @@ view.addEventListener('submit',e=>{
     case'addTopic':S.topics.push({id:uid(),code:d.code.trim(),title:d.title.trim(),items:d.items.split(',').map(x=>x.trim()).filter(Boolean).map(x=>({id:uid(),title:x})),materials:[]});break;
     case'addItem':S.topics.find(t=>t.id===f.dataset.t).items.push({id:uid(),title:d.title.trim()});break;
     case'addHw':S.homework.push({id:uid(),classId:c.id,title:d.title.trim(),desc:d.desc.trim(),given:d.given,due:d.due,topicId:d.topic,done:{}});toast('Ödev verildi');break;
+    case'addPm':S.pm.push({id:uid(),classId:c.id,name:d.name.trim(),date:d.date||today(),marks:{}});break;
     case'addExam':S.exams.push({id:uid(),classId:c.id,name:d.name.trim(),date:d.date,max:+d.max||100,scores:{}});break;
   }
   save();render();
@@ -368,7 +385,7 @@ view.addEventListener('click',async e=>{
     case'goto':tab=D.v;history.replaceState(null,'','#'+tab);break;
     case'setClass':S.activeClass=D.c;break;
     case'yoklamaAc':S.activeClass=D.c;attDate=today();tab='yoklama';history.replaceState(null,'','#'+tab);break;
-    case'delClass':{const x=cls(D.c);if(!await ask(`${x.name} sınıfı ve tüm verileri (öğrenci, yoklama, ödev, not) silinsin mi?`))return;S.classes=S.classes.filter(k=>k.id!==D.c);S.homework=S.homework.filter(h=>h.classId!==D.c);S.exams=S.exams.filter(h=>h.classId!==D.c);delete S.attendance[D.c];delete S.coverage[D.c];for(const k in S.schedule)if(S.schedule[k].classId===D.c)delete S.schedule[k];break}
+    case'delClass':{const x=cls(D.c);if(!await ask(`${x.name} sınıfı ve tüm verileri (öğrenci, yoklama, ödev, not) silinsin mi?`))return;S.classes=S.classes.filter(k=>k.id!==D.c);S.homework=S.homework.filter(h=>h.classId!==D.c);S.exams=S.exams.filter(h=>h.classId!==D.c);S.pm=S.pm.filter(h=>h.classId!==D.c);delete S.attendance[D.c];delete S.coverage[D.c];for(const k in S.schedule)if(S.schedule[k].classId===D.c)delete S.schedule[k];break}
     case'delStudent':{const s=c.students.find(x=>x.id===D.s);if(!await ask(s.name+' silinsin mi?'))return;c.students=c.students.filter(x=>x.id!==D.s);break}
     case'att':{const m=(S.attendance[c.id]??={});const day=(m[attDate]??={});if(D.v==='V')delete day[D.s];else day[D.s]=D.v;break}
     case'attAll':(S.attendance[c.id]??={})[attDate]={};break;
@@ -380,13 +397,15 @@ view.addEventListener('click',async e=>{
     case'addMat':{const f=b.form,l=f.ml.value.trim(),h=f.mh.value.trim();if(!h){toast('Bağlantı girin');return}S.topics.find(x=>x.id===D.t).materials.push([l||h,h]);break}
     case'hwAll':{const h=S.homework.find(x=>x.id===D.h);h.done={};if(D.v==='1')c.students.forEach(s=>h.done[s.id]=true);break}
     case'delHw':if(!await ask('Ödev silinsin mi?'))return;S.homework=S.homework.filter(x=>x.id!==D.h);break;
+    case'pm':{const x=S.pm.find(k=>k.id===D.p),nv=PMNEXT[x.marks[D.s]||''];if(nv)x.marks[D.s]=nv;else delete x.marks[D.s];save();b.className='pmc '+nv;b.textContent=PM[nv][0];b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/: [^:]*$/,': '+PM[nv][1]));const t=pmStat(c,D.s);document.getElementById('pp-'+D.s).textContent=t.p;document.getElementById('ph-'+D.s).textContent=t.h;document.getElementById('pn-'+D.s).textContent=t.m;document.getElementById('pc-'+D.s).textContent=f1(t.pct);return}
+    case'delPm':if(!await ask('Artı/eksi sütunu ve işaretleri silinsin mi?'))return;S.pm=S.pm.filter(x=>x.id!==D.p);break;
     case'delExam':if(!await ask('Sınav ve girilen notlar silinsin mi?'))return;S.exams=S.exams.filter(x=>x.id!==D.e);break;
     case'csv':return downloadCSV(c);
     case'print':try{window.print()}catch(_){}return;
     case'addPer':{const p=S.settings.periods,l=p[p.length-1]||['08:00','08:00'];const [h,m]=l[1].split(':').map(Number),st=h*60+m+10,en=st+40;S.settings.periods.push([pad(st/60|0)+':'+pad(st%60),pad(en/60|0)+':'+pad(en%60)]);break}
     case'delPer':{const i=+D.v;S.settings.periods.splice(i,1);const ns={};for(const k in S.schedule){const [d,p]=k.split('-').map(Number);if(p<i)ns[k]=S.schedule[k];else if(p>i)ns[d+'-'+(p-1)]=S.schedule[k]}S.schedule=ns;break}
     case'export':return exportJSON();
-    case'reset':if(!await ask('TÜM veriler silinecek. Emin misiniz?','Evet, hepsini sil'))return;S=seed();toast('Veriler sıfırlandı');break;
+    case'reset':if(!await ask('TÜM veriler silinecek. Emin misiniz?','Evet, hepsini sil'))return;S=seed();norm();toast('Veriler sıfırlandı');break;
     default:return;
   }
   save();render();
@@ -426,12 +445,12 @@ async function download(name,text,type){
   if(IN_ART){const d=await window.claude.use('downloads');if(!d){toast('Bu görünümde dosya indirilemiyor');return false}try{await d.save({filename:name,data:new Blob([text],{type})});return true}catch(e){toast('İndirme iptal edildi');return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true}
 async function exportJSON(){if(await download(`ders-yonetimi-yedek-${today()}.json`,JSON.stringify(S,null,1),'application/json'))toast('Yedek indirildi')}
-function importJSON(file){if(!file)return;const r=new FileReader();r.onload=async()=>{let d;try{d=JSON.parse(r.result);if(d.v!==1||!Array.isArray(d.classes))throw 0}catch(e){toast('Bu dosya geçerli bir Ders Yönetimi yedeği değil');return}if(!await ask('Mevcut veriler yedekteki verilerle değiştirilsin mi?','Evet, yükle'))return;S=d;save();render();toast('Yedek yüklendi')};r.readAsText(file)}
+function importJSON(file){if(!file)return;const r=new FileReader();r.onload=async()=>{let d;try{d=JSON.parse(r.result);if(d.v!==1||!Array.isArray(d.classes))throw 0}catch(e){toast('Bu dosya geçerli bir Ders Yönetimi yedeği değil');return}if(!await ask('Mevcut veriler yedekteki verilerle değiştirilsin mi?','Evet, yükle'))return;S=d;norm();save();render();toast('Yedek yüklendi')};r.readAsText(file)}
 function downloadCSV(c){
   const ex=S.exams.filter(e=>e.classId===c.id).sort((a,b)=>a.date.localeCompare(b.date));
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const rows=[['No','Ad Soyad',...ex.map(e=>`${e.name} (/${e.max})`),'Ortalama (%)','Devamsızlık','Ödev teslim (%)']];
-  sorted(c).forEach(s=>{const p=studentPct(c,s.id),h=hwRate(c,s.id);rows.push([s.no,s.name,...ex.map(e=>e.scores[s.id]??''),p==null?'':(Math.round(p*10)/10).toString().replace('.',','),absences(c,s.id).y,h==null?'':Math.round(h)])});
+  const rows=[['No','Ad Soyad',...ex.map(e=>`${e.name} (/${e.max})`),'Ortalama (%)','Devamsızlık','Ödev teslim (%)','Artı','Yarım artı','Eksi','Artı/eksi puanı (%)']];
+  sorted(c).forEach(s=>{const p=studentPct(c,s.id),h=hwRate(c,s.id);rows.push([s.no,s.name,...ex.map(e=>e.scores[s.id]??''),p==null?'':(Math.round(p*10)/10).toString().replace('.',','),absences(c,s.id).y,h==null?'':Math.round(h),...(t=>[t.p,t.h,t.m,t.pct==null?'':(Math.round(t.pct*10)/10).toString().replace('.',',')])(pmStat(c,s.id))])});
   download(`${c.name}-notlar-${today()}.csv`,'\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n'),'text/csv');
 }
 
