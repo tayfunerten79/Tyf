@@ -446,10 +446,65 @@ function veliCard(c){
     ${st.length?`<div class="tbl veli"><table><thead><tr><th class="n">No</th><th>Öğrenci</th><th>Veli 1 adı</th><th>Veli 1 telefon</th><th>Veli 2 adı</th><th>Veli 2 telefon</th></tr></thead><tbody>
     ${st.map(s=>`<tr><td class="n">${esc(s.no)}</td><td>${esc(s.name)}</td>${cell(s,0,'ad')}${cell(s,0,'tel')}${cell(s,1,'ad')}${cell(s,1,'tel')}</tr>`).join('')}
     </tbody></table></div>`:''}
+    <div id="vcf">${vcfPanel()}</div>
     <div class="sep"></div>
-    <form data-form="veliBulk"><label>Toplu yapıştır (her satıra bir veli: <i>öğrenci no · veli adı · telefon</i>. Aynı öğrenci için ikinci satır ikinci veli olur; yapıştırılan öğrencinin eski veli bilgileri yenisiyle değişir.)<textarea name="txt" placeholder="101 Fatma Yılmaz 0532 123 45 67&#10;101 Ali Yılmaz 0533 765 43 21&#10;102;Hasan Kaya;05441112233"></textarea></label><button class="pri" style="margin-top:8px">Veli bilgilerini ekle</button></form>
+    <form data-form="veliBulk"><label><span>Toplu yapıştır (her satıra bir veli: <i>öğrenci no · veli adı · telefon</i>. Aynı öğrenci için ikinci satır ikinci veli olur; yapıştırılan öğrencinin eski veli bilgileri yenisiyle değişir.)</span><textarea name="txt" placeholder="101 Fatma Yılmaz 0532 123 45 67&#10;101 Ali Yılmaz 0533 765 43 21&#10;102;Hasan Kaya;05441112233"></textarea></label><button class="pri" style="margin-top:8px">Veli bilgilerini ekle</button></form>
   </div>`;
 }
+/* rehber (vCard) eşleştirme */
+let vcfM=null,vcfInfo=null;
+const fold=x=>String(x||'').toLocaleLowerCase('tr').replace(/\u0307/g,'').replace(/ı/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c').replace(/â/g,'a').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const KEYW=/^(anne|annesi|annem|baba|babasi|veli|velisi|abla|ablasi|abi|abisi|agabeyi|teyze|teyzesi|dayi|dayisi|hala|halasi|amca|amcasi|anneanne|babaanne|dede|dedesi|ogr|ogrenci|sinif)$/;
+function parseVcf(t){
+  t=t.replace(/\r\n/g,'\n').replace(/\n[ \t]/g,'').replace(/=\n/g,'');
+  const out=[];t.split(/BEGIN:VCARD/i).slice(1).forEach(b=>{let fn='',n='',tels=[];
+    b.split('\n').forEach(l=>{const i=l.indexOf(':');if(i<0)return;const k=l.slice(0,i).toUpperCase().replace(/^ITEM\d+\./,''),v=l.slice(i+1).replace(/\\([,;\\])/g,'$1').trim();
+      let val=v;if(/ENCODING=QUOTED-PRINTABLE/.test(k)){try{val=decodeURIComponent(v.replace(/=([0-9A-F]{2})/gi,'%$1'))}catch(_){}}
+      if(/^FN[;:]?/.test(k)||k==='FN')fn=val;else if(/^N(;|$)/.test(k)){const p=val.split(';');n=[p[3],p[1],p[2],p[0],p[4]].filter(Boolean).join(' ')}else if(/^TEL(;|$)/.test(k))tels.push(val.replace(/^tel:/i,''))});
+    const name=(fn||n).trim();if(name&&tels.length)out.push({name,tels})});
+  return out;
+}
+function matchContacts(list){
+  const studs=[];S.classes.forEach(c=>c.students.forEach(s=>{const tk=fold(s.name).split(' ').filter(Boolean);if(tk.length)studs.push({c,s,tk,first:tk.slice(0,-1),last:tk[tk.length-1]})}));
+  const lastCnt={};studs.forEach(x=>lastCnt[x.last]=(lastCnt[x.last]||0)+1);
+  const have=new Set();S.classes.forEach(c=>c.students.forEach(s=>velis(s).forEach(v=>{const n=telNorm(v.tel);if(n)have.add(s.id+'|'+n)})));
+  const res=[];let noTel=0,none=0,dup=0;
+  list.forEach(ct=>{const nums=[...new Set(ct.tels.map(telNorm).filter(Boolean))];if(!nums.length){noTel++;return}
+    const n=nums.find(x=>x.startsWith('905'))||nums[0];
+    const tk=fold(ct.name).split(' ').filter(Boolean),set=new Set(tk),kw=tk.some(x=>KEYW.test(x));
+    const cl=tk.join('');
+    let best=0,cands=[];
+    studs.forEach(x=>{let sc=0;const fAll=x.first.length&&x.first.every(f=>set.has(f)),fAny=x.first.some(f=>set.has(f)),lastIn=set.has(x.last);
+      if(fAll&&lastIn)sc=4;else if(fAny&&lastIn)sc=3;else if(fAny&&kw)sc=2;else if(lastIn&&lastCnt[x.last]===1)sc=1;
+      if(sc&&cl.includes(fold(x.c.name).replace(/ /g,'')))sc+=.5;
+      if(sc>best){best=sc;cands=[x]}else if(sc&&sc===best)cands.push(x)});
+    if(!best){none++;return}
+    const x=cands[0];if(cands.length===1&&have.has(x.s.id+'|'+n)){dup++;return}
+    const st=new Set(x.tk.concat(fold(x.c.name).split(' ')));
+    const orig=ct.name.trim().split(/\s+/),rest=orig.filter(w=>!st.has(fold(w))&&fold(w).replace(/ /g,'')!==fold(x.c.name).replace(/ /g,''));
+    const ad=rest.length&&rest.some(w=>KEYW.test(fold(w)))?rest.join(' ').replace(/^./,m=>m.toLocaleUpperCase('tr')):ct.name.trim();
+    res.push({id:uid(),name:ct.name.trim(),n,ad,sid:cands.length===1?x.s.id:'',cands:cands.map(y=>y.s.id),score:best,on:cands.length===1&&best>=2});
+  });
+  res.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,'tr'));
+  return {res,info:{total:list.length,noTel,none,dup}};
+}
+function findStu(id){for(const c of S.classes){const s=c.students.find(x=>x.id===id);if(s)return {c,s}}return null}
+function stuLabel(id){const r=findStu(id);return r?`${r.c.name} · ${r.s.no} ${r.s.name}`:''}
+function vcfPanel(){
+  const pick='contacts' in navigator&&'select' in (navigator.contacts||{});
+  if(!vcfM)return `<div class="sep"></div><h3 style="margin-top:0">Rehberden eşleştir</h3>
+    <p class="small mute" style="margin-top:0">Telefon rehberinizi (.vcf dosyası) seçin; uygulama kişi adlarını öğrenci adlarıyla karşılaştırıp veli önerileri çıkarır (ör. “Ali Yılmaz Annesi”, “6C Ali annesi”, “Fatma Yılmaz”). Siz onaylamadan hiçbir şey kaydedilmez; rehberin geri kalanı hiçbir yere kaydedilmez.</p>
+    <details class="small mute" style="margin-bottom:10px"><summary style="cursor:pointer">iPhone'da rehber dosyası nasıl alınır?</summary><p>Kişiler uygulamasında sol üstteki <b>Listeler</b>'e dokunun, <b>Tüm Kişiler</b>'e basılı tutup <b>Dışa Aktar</b>'ı seçin ve <b>Dosyalar'a Kaydet</b> deyin. Sonra aşağıdaki düğmeyle o dosyayı seçin. Android'de: Kişiler › Ayarlar › Dışa aktar (.vcf).</p></details>
+    <div class="row"><label class="btn pri" style="cursor:pointer">Rehber dosyası seç (.vcf)<input type="file" id="vcfFile" accept=".vcf,text/vcard,text/x-vcard,text/directory" hidden></label>${pick?'<button class="ghost" data-act="vcfPick">Rehberden kişi seç</button>':''}</div>`;
+  const on=vcfM.filter(m=>m.on&&m.sid).length,I=vcfInfo;
+  return `<div class="sep"></div><h3 style="margin-top:0">Rehberden eşleştir · ${vcfM.length} öneri</h3>
+    <p class="small mute" style="margin-top:0">${I.total} kişi okundu${I.dup?`, ${I.dup} tanesi zaten kayıtlı`:''}${I.none?`, ${I.none} kişi hiçbir öğrenciyle eşleşmedi`:''}. Güçlü eşleşmeler işaretli geldi; yalnızca soyadı tutanları kontrol edip siz işaretleyin. Öğrenciyi açılır listeden değiştirebilirsiniz.</p>
+    ${vcfM.length?`<div class="tbl"><table><thead><tr><th></th><th>Rehberdeki kişi</th><th>Telefon</th><th>Öğrenci</th><th>Veli adı olarak</th></tr></thead><tbody>
+    ${vcfM.map(m=>`<tr><td><input type="checkbox" class="chk" data-vm="${m.id}" data-k="on" ${m.on?'checked':''} aria-label="seç"></td><td>${esc(m.name)}${m.score<2?' <span class="tag warn">yalnız soyadı</span>':''}</td><td style="white-space:nowrap">${esc(telFmt(m.n))}</td><td><select data-vm="${m.id}" data-k="sid"><option value="">— seçin —</option>${(m.cands.length>1||!m.sid?m.cands:[m.sid]).concat(m.sid&&!m.cands.includes(m.sid)?[m.sid]:[]).map(id=>`<option value="${id}" ${id===m.sid?'selected':''}>${esc(stuLabel(id))}</option>`).join('')}${cls()?`<optgroup label="${esc(cls().name)} (tümü)">${sorted(cls()).filter(s=>!m.cands.includes(s.id)).map(s=>`<option value="${s.id}" ${s.id===m.sid?'selected':''}>${esc(s.no)} ${esc(s.name)}</option>`).join('')}</optgroup>`:''}</select></td><td><input value="${esc(m.ad)}" data-vm="${m.id}" data-k="ad" aria-label="veli adı"></td></tr>`).join('')}
+    </tbody></table></div>`:'<div class="empty">Eşleşen kişi bulunamadı.</div>'}
+    <div class="row" style="margin-top:10px">${vcfM.length?`<button class="pri" data-act="vcfSave">Seçilen ${on} veliyi kaydet</button>`:''}<button class="ghost" data-act="vcfCancel">${vcfM.length?'Vazgeç':'Kapat'}</button></div>`;
+}
+function loadContacts(list){const r=matchContacts(list);vcfM=r.res;vcfInfo=r.info;render();const el=document.getElementById('vcf');if(el)el.scrollIntoView({block:'start'})}
 function veliBulk(c,txt){
   let k=0,miss=[],bad=0;const seen=new Set();
   txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{
@@ -524,6 +579,9 @@ view.addEventListener('click',async e=>{
     case'yokMode':yokMode=D.v;break;
     case'repSel':repSid=D.s;break;
     case'repReset':break;
+    case'vcfCancel':vcfM=null;vcfInfo=null;break;
+    case'vcfSave':{let k=0,full=0;vcfM.filter(m=>m.on&&m.sid).forEach(m=>{const r=findStu(m.sid);if(!r)return;const a=(r.s.veli||=[]).filter(v=>v.ad||v.tel);r.s.veli=a;if(a.some(v=>telNorm(v.tel)===m.n))return;const e=a.find(v=>!v.tel);if(e){e.tel=telFmt(m.n);if(!e.ad)e.ad=m.ad;k++}else if(a.length<2){a.push({ad:m.ad,tel:telFmt(m.n)});k++}else full++});vcfM=null;vcfInfo=null;toast(`${k} veli numarası kaydedildi`+(full?` · ${full} öğrencinin iki veli yeri dolu olduğu için atlandı`:''));break}
+    case'vcfPick':{try{const r=await navigator.contacts.select(['name','tel'],{multiple:true});if(!r||!r.length)return;loadContacts(r.map(x=>({name:(x.name||[])[0]||'',tels:x.tel||[]})).filter(x=>x.name&&x.tels.length))}catch(_){toast('Rehbere bu ekrandan erişilemedi; .vcf dosyasıyla deneyin')}return}
     case'repCopy':{const t=document.getElementById('repText').value;try{await navigator.clipboard.writeText(t);toast('Mesaj kopyalandı')}catch(_){document.getElementById('repText').select();toast('Kopyalanamadı; metin seçildi, elle kopyalayın')}return}
     case'repDl':{const s=c.students.find(x=>x.id===repSid);if(await download(`${c.name}-${s.no||''}-${s.name}-devamsizlik.txt`.replace(/[\\/:*?"<>|]/g,'-'),document.getElementById('repText').value,'text/plain'))toast('İndirildi');return}
     case'repAllDl':{const [f,t]=repRange(c);const list=sorted(c).filter(s=>{const o=absList(c,s.id,f,t);return repAll||o.Y.length||o.G.length});const txt=list.map(s=>reportText(c,s,f,t)).join('\n\n────────────────────\n\n');if(await download(`${c.name}-veli-devamsizlik-raporlari.txt`.replace(/[\\/]/g,'-'),txt,'text/plain'))toast(list.length+' rapor indirildi');return}
@@ -575,6 +633,8 @@ view.addEventListener('change',e=>{
   if(t.id==='repFrom'||t.id==='repTo'){if(t.id==='repFrom')repFrom=t.value;else repTo=t.value;const [f,to]=repRange(c);if(f>to){toast('Başlangıç bitişten sonra olamaz')}return render()}
   if(t.id==='repAll'){repAll=t.checked;return render()}
   if(t.id==='importFile')return importJSON(t.files[0]);
+  if(t.id==='vcfFile'){const f=t.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const l=parseVcf(String(r.result));if(!l.length){toast('Dosyada telefonlu kişi bulunamadı');return}loadContacts(l)};r.readAsText(f);return}
+  if(D.vm){const m=vcfM.find(x=>x.id===D.vm);if(D.k==='on')m.on=t.checked;else if(D.k==='sid'){m.sid=t.value;if(t.value)m.on=true}else m.ad=t.value.trim();if(D.k!=='ad'){const n=vcfM.filter(x=>x.on&&x.sid).length,bt=document.querySelector('[data-act=vcfSave]');if(bt)bt.textContent=`Seçilen ${n} veliyi kaydet`;if(D.k==='sid'){const cb=document.querySelector(`[data-vm="${m.id}"][data-k=on]`);if(cb)cb.checked=m.on}}return}
   if(D.sched){if(t.value)S.schedule[D.sched]={classId:t.value,note:S.schedule[D.sched]?.note||''};else delete S.schedule[D.sched];save();return render()}
   if(D.schednote){S.schedule[D.schednote].note=t.value;}
   else if(D.cname){cls(D.cname).name=t.value.trim()||'Sınıf';save();return renderChrome()}
