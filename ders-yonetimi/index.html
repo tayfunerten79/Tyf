@@ -85,6 +85,13 @@ td.n,th.n{text-align:center}
 .seg button{border:0;border-radius:0;min-height:36px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .score{width:70px;text-align:center;min-height:32px;padding:2px 4px}
+.file{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.file:first-child{border-top:0}
+.file .ic{width:56px;height:56px;border-radius:10px;background:var(--line);display:flex;align-items:center;justify-content:center;font:900 12px Nunito,sans-serif;flex:none;overflow:hidden;color:var(--ink)}
+.file .ic img{width:100%;height:100%;object-fit:cover}
+.file .meta{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.file .meta input{font-weight:700}
+.meter{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--ink)}
 .score.low{border-color:var(--red);color:var(--redT)}
 .tel.bad{border-color:var(--red);color:var(--redT)}
 .veli td input{min-width:120px}
@@ -120,7 +127,7 @@ details.topic[open] summary::before{transform:rotate(90deg)}
   <main id="view"></main>
 </div>
 <div class="toast" id="toast" role="status"></div>
-<div class="modal" id="modal" role="dialog" aria-modal="true"><div><p id="modalMsg"></p><div class="row" style="justify-content:flex-end"><button class="ghost" id="modalNo">Vazgeç</button><button class="pri" id="modalYes">Evet</button></div></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div><p id="modalMsg" style="white-space:pre-line"></p><div class="row" style="justify-content:flex-end"><button class="ghost" id="modalNo">Vazgeç</button><button class="pri" id="modalYes">Evet</button></div></div></div>
 <div class="lock" id="lock" hidden>Veriler yükleniyor…</div>
 
 <script>
@@ -128,7 +135,7 @@ details.topic[open] summary::before{transform:rotate(90deg)}
 const KEY='dersYonetimi.v1';
 const DAYS=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 const COLORS=['#2f7de1','#2fa955','#e07b24','#8e5bd6','#d64545','#1aa3a3','#c2a000','#d6489a'];
-const TABS=[['panel','Panel'],['program','Ders Programı'],['ogrenci','Öğrenciler'],['yoklama','Yoklama'],['konu','Konular'],['odev','Ödevler'],['not','Notlar'],['arti','Artı/Eksi'],['soz','Söz Hakkı'],['ayar','Ayarlar']];
+const TABS=[['panel','Panel'],['program','Ders Programı'],['ogrenci','Öğrenciler'],['yoklama','Yoklama'],['konu','Konular'],['odev','Ödevler'],['not','Notlar'],['arti','Artı/Eksi'],['soz','Söz Hakkı'],['dosya','Dosyalar'],['ayar','Ayarlar']];
 const ATT={V:'Var',Y:'Yok',I:'İzinli',G:'Geç'};
 
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -153,18 +160,18 @@ function seed(){
       t('MAT.6.1.7','Kesirlerle çarpma ve bölme',['Doğal sayı ile kesrin çarpımı','Bir çokluğun belirtilen kesir kadarı','Kesir ile kesrin çarpımı','Çarpımı tahmin et (0, ½, 1)','Kesirlerle bölme','Gerçek yaşam problemleri','Hata avcısı ve problem kurma','Performans görevi'],
         [['Konu anlatımı (PDF)','../matematik-6/kesirlerde-carpma-ve-bolme.pdf'],['Çarpma alan modeli','../matematik-6/kesir-carpma-modeli.html'],['Bölme modeli','../matematik-6/kesir-bolme-modeli.html']])
     ],
-    coverage:{},homework:[],exams:[],attendance:{},pm:[],turns:{},leaves:[]};
+    coverage:{},homework:[],exams:[],attendance:{},pm:[],turns:{},leaves:[],files:[]};
 }
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||S.v!==1)S=seed();
-const norm=()=>{if(!Array.isArray(S.pm))S.pm=[];if(!S.turns||typeof S.turns!=='object'||Array.isArray(S.turns))S.turns={};if(!Array.isArray(S.leaves))S.leaves=[]};norm();
+const norm=()=>{if(!Array.isArray(S.pm))S.pm=[];if(!S.turns||typeof S.turns!=='object'||Array.isArray(S.turns))S.turns={};if(!Array.isArray(S.leaves))S.leaves=[];if(!Array.isArray(S.files))S.files=[]};norm();
 let tab=(location.hash.slice(1)||'panel');
 if(!TABS.some(t=>t[0]===tab))tab='panel';
 let attDate=today();
 
 /* Kayıt: her zaman bu tarayıcıya; claude.ai'de yayınlandıysa ayrıca buluta (db, yalnızca sahibi okur/yazar) */
-const DBKEYS=['settings','classes','schedule','topics','coverage','homework','exams','attendance','pm','turns','leaves','meta'];
+const DBKEYS=['settings','classes','schedule','topics','coverage','homework','exams','attendance','pm','turns','leaves','files','meta'];
 const IN_ART=!!(window.claude&&window.claude.use);
 let DB=null,written={},writing={},again={};
 const part=k=>k==='meta'?{v:S.v,activeClass:S.activeClass}:S[k];
@@ -385,6 +392,28 @@ soz(){
     ${st.length?`<ul class="list soz">${st.map(s=>{const n=turnCount(c,s.id),y=ab[s.id]==='Y';return `<li class="${hl&&!y&&n===min?'low':''}" id="tr-${s.id}"><span class="grow">${esc(s.name)}<br><span class="mute small">${esc(s.no)}${y?' · bugün yok':''}</span></span><button class="sub" data-act="turnUndo" data-s="${s.id}" aria-label="${esc(s.name)} son söz hakkını geri al" ${n?'':'disabled'}>−</button><b class="cnt" id="tc-${s.id}">${n}</b><button class="add" data-act="turnAdd" data-s="${s.id}" aria-label="${esc(s.name)} söz hakkı ekle">+1</button></li>`}).join('')}</ul>`:'<div class="empty">Önce öğrenci ekleyin.</div>'}
   </div>`;
 },
+dosya(){
+  const fs=S.files,q=fold(fileQ);
+  const list=fs.filter(f=>(fileCls==='all'||(fileCls==='gen'?!f.classId:f.classId===fileCls))&&(!q||fold(f.name+' '+(f.note||'')).includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const segs=[['all','Tümü'],['gen','Genel'],...S.classes.map(c=>[c.id,c.name])];
+  const u=fileUsage;
+  return `<div class="card"><h2>Dosya yükle</h2>
+    ${ASSETS===null?'<p class="mute">Dosya yükleme yalnızca uygulama Claude içinde açıldığında çalışır.</p>':`
+    <div class="row"><label>Sınıf<select id="upCls"><option value="">Genel (sınıfsız)</option>${S.classes.map(c=>`<option value="${c.id}" ${c.id===S.activeClass&&fileCls!=='gen'?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label style="flex:1 1 200px">Not (isteğe bağlı)<input id="upNote" placeholder="örn. 1. dönem yazılı soruları"></label>
+    <label class="btn pri" style="cursor:pointer;align-self:flex-end">Dosya seç ve yükle<input type="file" id="upFile" multiple accept="${FILE_ACCEPT}" hidden></label></div>
+    <p class="small mute" style="margin:10px 0 0" id="upStatus">PDF, fotoğraf (JPG, PNG, WEBP, GIF), video (MP4, WEBM) ve metin dosyaları (TXT, CSV, MD) yüklenebilir; dosya başına en fazla 32 MB. Word, Excel ve PowerPoint dosyalarını önce PDF olarak kaydedin.</p>
+    ${u?`<div style="margin-top:10px"><div class="meter"><i style="width:${Math.min(100,u.bytes/u.maxBytes*100).toFixed(1)}%"></i></div><p class="small mute" style="margin:4px 0 0">${fmtSize(u.bytes)} / ${fmtSize(u.maxBytes)} kullanılıyor · ${u.files}/${u.maxFiles} dosya</p></div>`:''}`}
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Dosyalar (${fs.length})</h2>
+    <div class="row" style="margin-bottom:8px"><span class="seg" role="group" aria-label="Sınıfa göre">${segs.map(([v,l])=>`<button data-act="fileCls" data-v="${v}" aria-pressed="${fileCls===v}">${esc(l)}</button>`).join('')}</span>
+    <input type="search" id="fileQ" value="${esc(fileQ)}" placeholder="Ara…" aria-label="Dosyalarda ara" style="flex:1 1 160px"></div>
+    ${list.length?`<div>${list.map(f=>{const url='/_blob/'+f.aid,img=/^image\//.test(f.type),ext=(f.name.split('.').pop()||'').slice(0,4).toUpperCase();return `<div class="file"><div class="ic">${img?`<img src="${esc(url)}" alt="" loading="lazy">`:esc(ext||'DOSYA')}</div>
+      <div class="meta"><input value="${esc(f.name)}" data-fname="${f.id}" aria-label="dosya adı"><span class="small mute">${fmtSize(f.size)} · ${fmt(f.date)}${f.note?' · '+esc(f.note):''}</span></div>
+      <select data-fcls="${f.id}" aria-label="sınıf"><option value="">Genel</option>${S.classes.map(c=>`<option value="${c.id}" ${c.id===f.classId?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+      <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Aç</a>${ASSETS?`<button class="del" data-act="delFile" data-f="${f.id}" aria-label="dosyayı sil">✕</button>`:''}</div>`}).join('')}</div>`:`<div class="empty">${fs.length?'Bu filtrede dosya yok.':'Henüz dosya yüklenmedi.'}</div>`}
+  </div>`;
+},
 ayar(){
   const st=S.settings;
   return `<div class="grid g2">
@@ -417,6 +446,29 @@ function leavesCard(){
   ${rows.map(({l,cal,w,h})=>`<tr><td>${fmt(l.from)}${l.to&&l.to!==l.from?` – ${fmt(l.to)} <span class="mute small">(${cal} gün)</span>`:''}</td><td><span class="tag ${l.type==='Rapor'?'bad':l.type==='İzin'?'warn':''}">${esc(l.type)}</span></td><td class="n">${w}</td><td class="n">${h}</td><td>${esc(l.note||'')}</td><td><button class="del" data-act="delLeave" data-l="${l.id}" aria-label="kaydı sil">✕</button></td></tr>`).join('')}
   </tbody></table></div><p class="small mute">İş günü: hafta içi ders günleri (Ayarlar'daki gün sayısına göre). Resmî tatiller ayrıca düşülmez.</p>`:'<div class="empty" style="margin-top:14px">Henüz kayıt yok.</div>'}
   </div>`;
+}
+let fileCls='all',fileQ='',fileUsage=null,ASSETS=IN_ART?undefined:null;
+const FILE_TYPES={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',mp4:'video/mp4',webm:'video/webm',txt:'text/plain',csv:'text/csv',md:'text/markdown',json:'application/json'};
+const FILE_ACCEPT=Object.keys(FILE_TYPES).map(x=>'.'+x).join(',')+',image/*,application/pdf,video/mp4,video/webm';
+const fmtSize=b=>b>=1073741824?f1(b/1073741824)+' GB':b>=1048576?f1(b/1048576)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+async function assetsNs(){if(ASSETS!==undefined)return ASSETS;try{ASSETS=await window.claude.use('assets')}catch(e){ASSETS=null}return ASSETS}
+async function refreshUsage(){const a=await assetsNs();if(!a)return;try{const r=await a.list();fileUsage=r.usage;if(tab==='dosya')render()}catch(e){}}
+function fileType(f){const ext=(f.name.split('.').pop()||'').toLowerCase(),t=FILE_TYPES[ext];if(t)return t;const ft=(f.type||'').split(';')[0];return Object.values(FILE_TYPES).includes(ft)?ft:null}
+const ERRS={too_large:'dosya çok büyük (en fazla 32 MB)',unsupported_type:'bu dosya türü desteklenmiyor',quota_or_state:'depolama alanı dolu',rate_limited:'çok hızlı yükleme, biraz bekleyin',upstream_auth:'oturum yenilenmeli, sayfayı yenileyin'};
+async function uploadFiles(files){
+  const a=await assetsNs();if(!a){toast('Bu görünümde dosya yüklenemiyor');return}
+  const classId=document.getElementById('upCls')?.value||'',note=(document.getElementById('upNote')?.value||'').trim(),st=document.getElementById('upStatus');
+  let ok=0;const bad=[];
+  for(const [i,f] of [...files].entries()){
+    if(st)st.textContent=`Yükleniyor ${i+1}/${files.length}: ${f.name}`;
+    const type=fileType(f);if(!type){bad.push(`${f.name} (bu dosya türü desteklenmiyor${/\.(docx?|xlsx?|pptx?|odt|ods|odp)$/i.test(f.name)?'; PDF olarak kaydedip yükleyin':''})`);continue}
+    if(f.size>32*1048576){bad.push(`${f.name} (32 MB'tan büyük)`);continue}
+    let r;try{r=await a.upload(f,{type})}catch(e){if(e&&e.code==='store_unavailable'){await new Promise(x=>setTimeout(x,1500));try{r=await a.upload(f,{type})}catch(e2){e=e2}}if(!r){bad.push(`${f.name} (${(e&&ERRS[e.code])||(e&&e.message)||'yüklenemedi'})`);continue}}
+    S.files.push({id:uid(),aid:r.id,name:f.name,type:r.contentType||type,size:r.sizeBytes||f.size,classId,note,date:today()});ok++;save();
+  }
+  render();
+  if(bad.length)await ask(`${ok} dosya yüklendi. Yüklenemeyenler:\n• `+bad.join('\n• '),'Tamam');else toast(ok+' dosya yüklendi');
+  refreshUsage();
 }
 let yokMode='al',repFrom='',repTo='',repSid=null,repAll=false;
 const longDate=ds=>new Date(ds+'T00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
@@ -552,7 +604,7 @@ function watchList(){
 
 /* ---------- olaylar ---------- */
 const view=document.getElementById('view');
-document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;history.replaceState(null,'','#'+tab);render();window.scrollTo(0,0)}});
+document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;history.replaceState(null,'','#'+tab);render();window.scrollTo(0,0);if(tab==='dosya')refreshUsage()}});
 document.getElementById('classSel').addEventListener('change',e=>{S.activeClass=e.target.value;picked=null;repSid=null;save();render()});
 
 view.addEventListener('submit',e=>{
@@ -579,6 +631,8 @@ view.addEventListener('click',async e=>{
     case'yokMode':yokMode=D.v;break;
     case'repSel':repSid=D.s;break;
     case'repReset':break;
+    case'fileCls':fileCls=D.v;break;
+    case'delFile':{const f=S.files.find(x=>x.id===D.f);if(!f)return;if(!await ask(`“${f.name}” kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`))return;const a=await assetsNs();try{if(a)await a.delete(f.aid)}catch(e){if(!(e&&e.code==='not_uploader')){toast('Silinemedi: '+((e&&ERRS[e.code])||'tekrar deneyin'));return}}S.files=S.files.filter(x=>x!==f);toast('Dosya silindi');refreshUsage();break}
     case'vcfCancel':vcfM=null;vcfInfo=null;break;
     case'vcfSave':{let k=0,full=0;vcfM.filter(m=>m.on&&m.sid).forEach(m=>{const r=findStu(m.sid);if(!r)return;const a=(r.s.veli||=[]).filter(v=>v.ad||v.tel);r.s.veli=a;if(a.some(v=>telNorm(v.tel)===m.n))return;const e=a.find(v=>!v.tel);if(e){e.tel=telFmt(m.n);if(!e.ad)e.ad=m.ad;k++}else if(a.length<2){a.push({ad:m.ad,tel:telFmt(m.n)});k++}else full++});vcfM=null;vcfInfo=null;toast(`${k} veli numarası kaydedildi`+(full?` · ${full} öğrencinin iki veli yeri dolu olduğu için atlandı`:''));break}
     case'vcfPick':{try{const r=await navigator.contacts.select(['name','tel'],{multiple:true});if(!r||!r.length)return;loadContacts(r.map(x=>({name:(x.name||[])[0]||'',tels:x.tel||[]})).filter(x=>x.name&&x.tels.length))}catch(_){toast('Rehbere bu ekrandan erişilemedi; .vcf dosyasıyla deneyin')}return}
@@ -633,6 +687,9 @@ view.addEventListener('change',e=>{
   if(t.id==='repFrom'||t.id==='repTo'){if(t.id==='repFrom')repFrom=t.value;else repTo=t.value;const [f,to]=repRange(c);if(f>to){toast('Başlangıç bitişten sonra olamaz')}return render()}
   if(t.id==='repAll'){repAll=t.checked;return render()}
   if(t.id==='importFile')return importJSON(t.files[0]);
+  if(t.id==='upFile'){const fl=[...t.files];t.value='';if(fl.length)uploadFiles(fl);return}
+  if(D.fname){const f=S.files.find(x=>x.id===D.fname);f.name=t.value.trim()||f.name;t.value=f.name;save();return}
+  if(D.fcls){S.files.find(x=>x.id===D.fcls).classId=t.value;save();if(fileCls!=='all')render();return}
   if(t.id==='vcfFile'){const f=t.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const l=parseVcf(String(r.result));if(!l.length){toast('Dosyada telefonlu kişi bulunamadı');return}loadContacts(l)};r.readAsText(f);return}
   if(D.vm){const m=vcfM.find(x=>x.id===D.vm);if(D.k==='on')m.on=t.checked;else if(D.k==='sid'){m.sid=t.value;if(t.value)m.on=true}else m.ad=t.value.trim();if(D.k!=='ad'){const n=vcfM.filter(x=>x.on&&x.sid).length,bt=document.querySelector('[data-act=vcfSave]');if(bt)bt.textContent=`Seçilen ${n} veliyi kaydet`;if(D.k==='sid'){const cb=document.querySelector(`[data-vm="${m.id}"][data-k=on]`);if(cb)cb.checked=m.on}}return}
   if(D.sched){if(t.value)S.schedule[D.sched]={classId:t.value,note:S.schedule[D.sched]?.note||''};else delete S.schedule[D.sched];save();return render()}
@@ -653,6 +710,7 @@ view.addEventListener('change',e=>{
 });
 
 view.addEventListener('input',e=>{
+  if(e.target.id==='fileQ'){fileQ=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById('fileQ');n.focus();n.setSelectionRange(pos,pos);return}
   if(e.target.id==='repText'){const a=document.getElementById('repWa');if(a)a.href=waHref(e.target.value);document.querySelectorAll('[data-wa]').forEach(x=>x.href=waTo(x.dataset.wa,e.target.value));return}
   const t=e.target;if(!t.dataset.score)return;const ex=S.exams.find(x=>x.id===t.dataset.score),c=cls();
   if(t.value==='')delete ex.scores[t.dataset.s];else ex.scores[t.dataset.s]=+t.value;
@@ -678,7 +736,7 @@ function downloadCSV(c){
 
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==tab){tab=h;render()}});
 render();
-if(IN_ART)cloudInit();
+if(IN_ART){cloudInit();if(tab==="dosya")refreshUsage()}
 setInterval(()=>{if(tab==='panel'||tab==='program')if(!view.contains(document.activeElement)||document.activeElement===document.body)render()},60000);
 </script>
 </body>
