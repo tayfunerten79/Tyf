@@ -397,21 +397,25 @@ dosya(){
   const list=fs.filter(f=>(fileCls==='all'||(fileCls==='gen'?!f.classId:f.classId===fileCls))&&(!q||fold(f.name+' '+(f.note||'')).includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const segs=[['all','Tümü'],['gen','Genel'],...S.classes.map(c=>[c.id,c.name])];
   const u=fileUsage;
-  return `<div class="card"><h2>Dosya yükle</h2>
+  return `<div class="card"><h2>Dosya ekle</h2>
+    <div class="row"><label>Sınıf<select id="upCls"><option value="">Genel (sınıfsız)</option>${S.classes.map(c=>`<option value="${c.id}" ${c.id===(upClsV??(fileCls==='gen'?'':S.activeClass))?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label style="flex:1 1 200px">Not (isteğe bağlı)<input id="upNote" value="${esc(upNoteV)}" placeholder="örn. 1. dönem yazılı soruları"></label></div>
+    <div class="sep"></div><h3 style="margin-top:0">Cihazdan yükle</h3>
     ${ASSETS===null?'<p class="mute">Dosya yükleme yalnızca uygulama Claude içinde açıldığında çalışır.</p>':`
-    <div class="row"><label>Sınıf<select id="upCls"><option value="">Genel (sınıfsız)</option>${S.classes.map(c=>`<option value="${c.id}" ${c.id===S.activeClass&&fileCls!=='gen'?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
-    <label style="flex:1 1 200px">Not (isteğe bağlı)<input id="upNote" placeholder="örn. 1. dönem yazılı soruları"></label>
-    <label class="btn pri" style="cursor:pointer;align-self:flex-end">Dosya seç ve yükle<input type="file" id="upFile" multiple accept="${FILE_ACCEPT}" hidden></label></div>
+    <div class="row"><label class="btn pri" style="cursor:pointer;align-self:flex-end">Dosya seç ve yükle<input type="file" id="upFile" multiple accept="${FILE_ACCEPT}" hidden></label></div>
     <p class="small mute" style="margin:10px 0 0" id="upStatus">PDF, fotoğraf (JPG, PNG, WEBP, GIF), video (MP4, WEBM) ve metin dosyaları (TXT, CSV, MD) yüklenebilir; dosya başına en fazla 32 MB. Word, Excel ve PowerPoint dosyalarını önce PDF olarak kaydedin.</p>
     ${u?`<div style="margin-top:10px"><div class="meter"><i style="width:${Math.min(100,u.bytes/u.maxBytes*100).toFixed(1)}%"></i></div><p class="small mute" style="margin:4px 0 0">${fmtSize(u.bytes)} / ${fmtSize(u.maxBytes)} kullanılıyor · ${u.files}/${u.maxFiles} dosya</p></div>`:''}`}
+    <div class="sep"></div><h3 style="margin-top:0">Drive bağlantısı ekle</h3>
+    <form class="row" data-form="addLink"><label style="flex:2 1 260px">Bağlantı<input name="url" type="url" inputmode="url" required placeholder="https://drive.google.com/…"></label><label style="flex:1 1 180px">Ad (isteğe bağlı)<input name="name" placeholder="örn. 5. sınıf ders kitabı"></label><button class="pri" style="align-self:flex-end">Bağlantıyı ekle</button></form>
+    <p class="small mute" style="margin:10px 0 0">32 MB'tan büyük dosyalar ve videolar için: Google Drive'da dosyanın yanındaki <b>⋮</b> › <b>Paylaş</b> › <b>Bağlantıyı kopyala</b>'ya dokunup buraya yapıştırın. Dosya, Drive'daki paylaşım ayarına göre açılır; yalnızca sizin hesabınıza açıksa başka cihazda da Google hesabınızla girmeniz gerekir. Google Drive dışındaki https bağlantıları (YouTube, EBA vb.) da eklenebilir.</p>
   </div>
   <div class="card" style="margin-top:16px"><h2>Dosyalar (${fs.length})</h2>
     <div class="row" style="margin-bottom:8px"><span class="seg" role="group" aria-label="Sınıfa göre">${segs.map(([v,l])=>`<button data-act="fileCls" data-v="${v}" aria-pressed="${fileCls===v}">${esc(l)}</button>`).join('')}</span>
     <input type="search" id="fileQ" value="${esc(fileQ)}" placeholder="Ara…" aria-label="Dosyalarda ara" style="flex:1 1 160px"></div>
-    ${list.length?`<div>${list.map(f=>{const url='/_blob/'+f.aid,img=/^image\//.test(f.type),ext=(f.name.split('.').pop()||'').slice(0,4).toUpperCase();return `<div class="file"><div class="ic">${img?`<img src="${esc(url)}" alt="" loading="lazy">`:esc(ext||'DOSYA')}</div>
-      <div class="meta"><input value="${esc(f.name)}" data-fname="${f.id}" aria-label="dosya adı"><span class="small mute">${fmtSize(f.size)} · ${fmt(f.date)}${f.note?' · '+esc(f.note):''}</span></div>
+    ${list.length?`<div>${list.map(f=>{const url=f.link||('/_blob/'+f.aid),img=!f.link&&/^image\//.test(f.type),ext=f.link?linkKind(f.link):(f.name.split('.').pop()||'').slice(0,4).toUpperCase();return `<div class="file"><div class="ic">${img?`<img src="${esc(url)}" alt="" loading="lazy">`:esc(ext||'DOSYA')}</div>
+      <div class="meta"><input value="${esc(f.name)}" data-fname="${f.id}" aria-label="dosya adı"><span class="small mute">${f.link?esc(linkHost(f.link)):fmtSize(f.size)} · ${fmt(f.date)}${f.note?' · '+esc(f.note):''}</span></div>
       <select data-fcls="${f.id}" aria-label="sınıf"><option value="">Genel</option>${S.classes.map(c=>`<option value="${c.id}" ${c.id===f.classId?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
-      <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Aç</a>${ASSETS?`<button class="del" data-act="delFile" data-f="${f.id}" aria-label="dosyayı sil">✕</button>`:''}</div>`}).join('')}</div>`:`<div class="empty">${fs.length?'Bu filtrede dosya yok.':'Henüz dosya yüklenmedi.'}</div>`}
+      <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Aç</a>${ASSETS||f.link?`<button class="del" data-act="delFile" data-f="${f.id}" aria-label="${f.link?'bağlantıyı':'dosyayı'} sil">✕</button>`:''}</div>`}).join('')}</div>`:`<div class="empty">${fs.length?'Bu filtrede dosya yok.':'Henüz dosya ya da bağlantı eklenmedi.'}</div>`}
   </div>`;
 },
 ayar(){
@@ -447,10 +451,12 @@ function leavesCard(){
   </tbody></table></div><p class="small mute">İş günü: hafta içi ders günleri (Ayarlar'daki gün sayısına göre). Resmî tatiller ayrıca düşülmez.</p>`:'<div class="empty" style="margin-top:14px">Henüz kayıt yok.</div>'}
   </div>`;
 }
-let fileCls='all',fileQ='',fileUsage=null,ASSETS=IN_ART?undefined:null;
+let upClsV=null,upNoteV='',fileCls='all',fileQ='',fileUsage=null,ASSETS=IN_ART?undefined:null;
 const FILE_TYPES={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',mp4:'video/mp4',webm:'video/webm',txt:'text/plain',csv:'text/csv',md:'text/markdown',json:'application/json'};
 const FILE_ACCEPT=Object.keys(FILE_TYPES).map(x=>'.'+x).join(',')+',image/*,application/pdf,video/mp4,video/webm';
-const fmtSize=b=>b>=1073741824?f1(b/1073741824)+' GB':b>=1048576?f1(b/1048576)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const linkHost=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
+const linkKind=u=>{const h=linkHost(u);return /docs\.google\.com/.test(h)?(/\/spreadsheets\//.test(u)?'TABLO':/\/presentation\//.test(u)?'SUNUM':'DOKÜ'):/drive\.google\.com/.test(h)?'DRIVE':/youtu/.test(h)?'VİDEO':'LİNK'};
+const fmtSize=b=>!b?'0 KB':b>=1073741824?f1(b/1073741824)+' GB':b>=1048576?f1(b/1048576)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 async function assetsNs(){if(ASSETS!==undefined)return ASSETS;try{ASSETS=await window.claude.use('assets')}catch(e){ASSETS=null}return ASSETS}
 async function refreshUsage(){const a=await assetsNs();if(!a)return;try{const r=await a.list();fileUsage=r.usage;if(tab==='dosya')render()}catch(e){}}
 function fileType(f){const ext=(f.name.split('.').pop()||'').toLowerCase(),t=FILE_TYPES[ext];if(t)return t;const ft=(f.type||'').split(';')[0];return Object.values(FILE_TYPES).includes(ft)?ft:null}
@@ -462,7 +468,7 @@ async function uploadFiles(files){
   for(const [i,f] of [...files].entries()){
     if(st)st.textContent=`Yükleniyor ${i+1}/${files.length}: ${f.name}`;
     const type=fileType(f);if(!type){bad.push(`${f.name} (bu dosya türü desteklenmiyor${/\.(docx?|xlsx?|pptx?|odt|ods|odp)$/i.test(f.name)?'; PDF olarak kaydedip yükleyin':''})`);continue}
-    if(f.size>32*1048576){bad.push(`${f.name} (32 MB'tan büyük)`);continue}
+    if(f.size>32*1048576){bad.push(`${f.name} (32 MB'tan büyük; Drive'a yükleyip bağlantısını ekleyin)`);continue}
     let r;try{r=await a.upload(f,{type})}catch(e){if(e&&e.code==='store_unavailable'){await new Promise(x=>setTimeout(x,1500));try{r=await a.upload(f,{type})}catch(e2){e=e2}}if(!r){bad.push(`${f.name} (${(e&&ERRS[e.code])||(e&&e.message)||'yüklenemedi'})`);continue}}
     S.files.push({id:uid(),aid:r.id,name:f.name,type:r.contentType||type,size:r.sizeBytes||f.size,classId,note,date:today()});ok++;save();
   }
@@ -614,6 +620,10 @@ view.addEventListener('submit',e=>{
     case'addStudent':c.students.push({id:uid(),no:d.no.trim(),name:d.name.trim()});toast('Öğrenci eklendi');break;
     case'bulk':{let k=0;d.txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{const m=l.match(/^(\d+)[\s\t.,;-]+(.+)$/);const no=m?m[1]:'',name=(m?m[2]:l).replace(/\s+/g,' ').trim();if(name&&!c.students.some(s=>s.name===name&&s.no===no)){c.students.push({id:uid(),no,name});k++}});toast(k+' öğrenci eklendi');break}
     case'veliBulk':{const r=veliBulk(c,d.txt);toast(`${r.k} veli kaydedildi`+(r.bad?`, ${r.bad} numara geçersiz görünüyor`:'')+(r.miss.length?` · eşleşmeyen satır: ${r.miss.length} (${r.miss.slice(0,5).join(', ')})`:''));break}
+    case'addLink':{let u=d.url.trim();if(!/^https:\/\//i.test(u)){if(/^[\w-]+(\.[\w-]+)+\//.test(u))u='https://'+u;else{toast('Bağlantı https:// ile başlamalı');return}}
+      if(S.files.some(x=>x.link===u)){toast('Bu bağlantı zaten ekli');return}
+      const nm=d.name.trim()||(linkKind(u)==='DRIVE'?'Drive dosyası':linkKind(u)==='LİNK'?linkHost(u):{TABLO:'Google E-Tablo',SUNUM:'Google Slaytlar',DOKÜ:'Google Doküman',VİDEO:'Video'}[linkKind(u)]);
+      S.files.push({id:uid(),link:u,name:nm,type:'link',size:0,classId:document.getElementById('upCls')?.value||'',note:(document.getElementById('upNote')?.value||'').trim(),date:today()});toast('Bağlantı eklendi');break}
     case'addTopic':S.topics.push({id:uid(),code:d.code.trim(),title:d.title.trim(),items:d.items.split(',').map(x=>x.trim()).filter(Boolean).map(x=>({id:uid(),title:x})),materials:[]});break;
     case'addItem':S.topics.find(t=>t.id===f.dataset.t).items.push({id:uid(),title:d.title.trim()});break;
     case'addHw':S.homework.push({id:uid(),classId:c.id,title:d.title.trim(),desc:d.desc.trim(),given:d.given,due:d.due,topicId:d.topic,done:{}});toast('Ödev verildi');break;
@@ -632,7 +642,7 @@ view.addEventListener('click',async e=>{
     case'repSel':repSid=D.s;break;
     case'repReset':break;
     case'fileCls':fileCls=D.v;break;
-    case'delFile':{const f=S.files.find(x=>x.id===D.f);if(!f)return;if(!await ask(`“${f.name}” kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`))return;const a=await assetsNs();try{if(a)await a.delete(f.aid)}catch(e){if(!(e&&e.code==='not_uploader')){toast('Silinemedi: '+((e&&ERRS[e.code])||'tekrar deneyin'));return}}S.files=S.files.filter(x=>x!==f);toast('Dosya silindi');refreshUsage();break}
+    case'delFile':{const f=S.files.find(x=>x.id===D.f);if(!f)return;if(!await ask(f.link?`“${f.name}” bağlantısı listeden kaldırılsın mı? Drive'daki dosya silinmez.`:`“${f.name}” kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`,f.link?'Evet, kaldır':'Evet, sil'))return;const a=f.link?null:await assetsNs();try{if(a)await a.delete(f.aid)}catch(e){if(!(e&&e.code==='not_uploader')){toast('Silinemedi: '+((e&&ERRS[e.code])||'tekrar deneyin'));return}}S.files=S.files.filter(x=>x!==f);toast('Dosya silindi');refreshUsage();break}
     case'vcfCancel':vcfM=null;vcfInfo=null;break;
     case'vcfSave':{let k=0,full=0;vcfM.filter(m=>m.on&&m.sid).forEach(m=>{const r=findStu(m.sid);if(!r)return;const a=(r.s.veli||=[]).filter(v=>v.ad||v.tel);r.s.veli=a;if(a.some(v=>telNorm(v.tel)===m.n))return;const e=a.find(v=>!v.tel);if(e){e.tel=telFmt(m.n);if(!e.ad)e.ad=m.ad;k++}else if(a.length<2){a.push({ad:m.ad,tel:telFmt(m.n)});k++}else full++});vcfM=null;vcfInfo=null;toast(`${k} veli numarası kaydedildi`+(full?` · ${full} öğrencinin iki veli yeri dolu olduğu için atlandı`:''));break}
     case'vcfPick':{try{const r=await navigator.contacts.select(['name','tel'],{multiple:true});if(!r||!r.length)return;loadContacts(r.map(x=>({name:(x.name||[])[0]||'',tels:x.tel||[]})).filter(x=>x.name&&x.tels.length))}catch(_){toast('Rehbere bu ekrandan erişilemedi; .vcf dosyasıyla deneyin')}return}
@@ -687,6 +697,8 @@ view.addEventListener('change',e=>{
   if(t.id==='repFrom'||t.id==='repTo'){if(t.id==='repFrom')repFrom=t.value;else repTo=t.value;const [f,to]=repRange(c);if(f>to){toast('Başlangıç bitişten sonra olamaz')}return render()}
   if(t.id==='repAll'){repAll=t.checked;return render()}
   if(t.id==='importFile')return importJSON(t.files[0]);
+  if(t.id==='upCls'){upClsV=t.value;return}
+  if(t.id==='upNote'){upNoteV=t.value;return}
   if(t.id==='upFile'){const fl=[...t.files];t.value='';if(fl.length)uploadFiles(fl);return}
   if(D.fname){const f=S.files.find(x=>x.id===D.fname);f.name=t.value.trim()||f.name;t.value=f.name;save();return}
   if(D.fcls){S.files.find(x=>x.id===D.fcls).classId=t.value;save();if(fileCls!=='all')render();return}
