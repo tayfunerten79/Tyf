@@ -86,6 +86,8 @@ td.n,th.n{text-align:center}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .score{width:70px;text-align:center;min-height:32px;padding:2px 4px}
 .score.low{border-color:var(--red);color:var(--redT)}
+.tel.bad{border-color:var(--red);color:var(--redT)}
+.veli td input{min-width:120px}
 .chk{width:20px;height:20px;min-height:0;accent-color:var(--grn);cursor:pointer}
 details.topic{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
 details.topic+details.topic{margin-top:12px}
@@ -297,7 +299,7 @@ ogrenci(){
     ${c.students.length?`<div class="tbl"><table><thead><tr><th class="n">No</th><th>Ad Soyad</th><th class="n">Devamsızlık</th><th class="n">Geç</th><th class="n">Ödev teslim</th><th class="n">Not ort. (%)</th><th class="n">Artı/eksi</th><th class="n">Söz hakkı</th><th>Öğretmen notu</th><th></th></tr></thead><tbody>
     ${sorted(c).map(s=>{const a=absences(c,s.id),h=hwRate(c,s.id),p=studentPct(c,s.id),pm=pmStat(c,s.id);return `<tr><td class="n"><input value="${esc(s.no)}" data-sno="${s.id}" style="width:64px;text-align:center" aria-label="numara"></td><td><input value="${esc(s.name)}" data-sname="${s.id}" aria-label="ad soyad"></td><td class="n">${a.y}${a.i?` <span class="mute small">(+${a.i} izinli)</span>`:''}</td><td class="n">${a.g}</td><td class="n">${h==null?'–':'%'+Math.round(h)}</td><td class="n">${p==null?'–':`<span class="tag ${p<50?'bad':p<70?'warn':'ok'}">${f1(p)}</span>`}</td><td class="n">${pm.p+pm.h+pm.m?`<span class="small"><b style="color:var(--grnT)">+${f1(pm.p+pm.h/2)}</b> <b style="color:var(--redT)">−${pm.m}</b></span>`:'–'}</td><td class="n">${turnList(c,s.id).length||'–'}</td><td><input value="${esc(s.memo||'')}" data-smemo="${s.id}" placeholder="—" aria-label="öğretmen notu"></td><td><button class="del" data-act="delStudent" data-s="${s.id}" aria-label="öğrenciyi sil">✕</button></td></tr>`}).join('')}
     </tbody></table></div>`:'<div class="empty">Bu sınıfta henüz öğrenci yok. Yukarıdan tek tek veya toplu ekleyebilirsiniz.</div>'}
-  </div>`:''}`;
+  </div>${c.students.length?veliCard(c):''}`:''}`;
 },
 yoklama(){
   const c=cls();if(!c)return noClass();
@@ -432,21 +434,55 @@ function reportText(c,s,from,to){
   return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 const waHref=t=>'https://wa.me/?text='+encodeURIComponent(t);
+function telNorm(t){let d=String(t||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===11&&d[0]==='0')d='90'+d.slice(1);else if(d.length===10&&d[0]!=='0')d='90'+d;return /^90\d{10}$/.test(d)?d:null}
+function telFmt(t){const n=telNorm(t);return n?`0${n.slice(2,5)} ${n.slice(5,8)} ${n.slice(8,10)} ${n.slice(10)}`:String(t||'').trim()}
+const waTo=(n,t)=>'https://wa.me/'+n+'?text='+encodeURIComponent(t);
+const velis=s=>(s.veli||[]).filter(v=>v&&(v.ad||v.tel));
+function veliCard(c){
+  const st=sorted(c),n=st.filter(s=>velis(s).some(v=>telNorm(v.tel))).length;
+  const cell=(s,i,f)=>{const v=(s.veli||[])[i]||{},val=v[f]||'',bad=f==='tel'&&val&&!telNorm(val);return `<td><input class="${f==='tel'?'tel'+(bad?' bad':''):''}" value="${esc(val)}" data-veli="${s.id}" data-i="${i}" data-f="${f}" ${f==='tel'?'inputmode="tel" placeholder="05xx xxx xx xx"':'placeholder="—"'} aria-label="Veli ${i+1} ${f==='tel'?'telefonu':'adı'}"${bad?' title="Numara geçersiz görünüyor"':''}></td>`};
+  return `<div class="card" style="margin-top:16px"><h2>Veli iletişim bilgileri · ${esc(c.name)}</h2>
+    <p class="small mute" style="margin-top:0">${n}/${st.length} öğrencinin en az bir veli numarası kayıtlı. Numarası girilen velilere Yoklama › Veli raporu ekranından doğrudan WhatsApp mesajı açılır. Kırmızı kutu, numaranın geçersiz göründüğünü gösterir.</p>
+    ${st.length?`<div class="tbl veli"><table><thead><tr><th class="n">No</th><th>Öğrenci</th><th>Veli 1 adı</th><th>Veli 1 telefon</th><th>Veli 2 adı</th><th>Veli 2 telefon</th></tr></thead><tbody>
+    ${st.map(s=>`<tr><td class="n">${esc(s.no)}</td><td>${esc(s.name)}</td>${cell(s,0,'ad')}${cell(s,0,'tel')}${cell(s,1,'ad')}${cell(s,1,'tel')}</tr>`).join('')}
+    </tbody></table></div>`:''}
+    <div class="sep"></div>
+    <form data-form="veliBulk"><label>Toplu yapıştır (her satıra bir veli: <i>öğrenci no · veli adı · telefon</i>. Aynı öğrenci için ikinci satır ikinci veli olur; yapıştırılan öğrencinin eski veli bilgileri yenisiyle değişir.)<textarea name="txt" placeholder="101 Fatma Yılmaz 0532 123 45 67&#10;101 Ali Yılmaz 0533 765 43 21&#10;102;Hasan Kaya;05441112233"></textarea></label><button class="pri" style="margin-top:8px">Veli bilgilerini ekle</button></form>
+  </div>`;
+}
+function veliBulk(c,txt){
+  let k=0,miss=[],bad=0;const seen=new Set();
+  txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{
+    const m=l.match(/^(\d{1,5})(?!\d)[\s.,;:|-]*(.*)$/);if(!m){miss.push(l.slice(0,20));return}
+    const s=c.students.find(x=>String(x.no).trim()===m[1]);if(!s){miss.push(m[1]);return}
+    let rest=m[2];const pm=rest.match(/\+?\d[\d\s().\/-]{5,}\d/);const tel=pm?pm[0].trim():'';if(pm)rest=rest.replace(pm[0],' ');
+    let ad=rest.replace(/[\t;,|]+/g,' ').replace(/\s+/g,' ').trim();
+    const lo=x=>x.toLocaleLowerCase('tr');if(ad&&lo(ad).startsWith(lo(s.name)))ad=ad.slice(s.name.length).trim();
+    ad=ad.replace(/^[-–:.]+\s*/,'');
+    if(!tel&&!ad)return;
+    if(!seen.has(s.id)){seen.add(s.id);s.veli=[]}
+    if(s.veli.length>=2)return;
+    s.veli.push({ad,tel:tel?telFmt(tel):''});k++;if(tel&&!telNorm(tel))bad++;
+  });
+  return {k,miss,bad};
+}
 function veliView(c){
   const [from,to]=repRange(c),st=sorted(c);
   const rows=st.map(s=>({s,o:absList(c,s.id,from,to)})),withAbs=rows.filter(r=>r.o.Y.length||r.o.G.length);
   const show=(repAll?rows:withAbs).sort((a,b)=>b.o.Y.length-a.o.Y.length||b.o.G.length-a.o.G.length||(+a.s.no||0)-(+b.s.no||0));
   if(!show.some(r=>r.s.id===repSid))repSid=show[0]?.s.id||null;
   const sel=repSid&&c.students.find(s=>s.id===repSid),txt=sel?reportText(c,sel,from,to):'';
+  const vs=sel?velis(sel).map(v=>({...v,n:telNorm(v.tel)})).filter(v=>v.n):[];
   return `<div class="card" style="margin-bottom:16px"><h2>Veli raporu · ${esc(c.name)}</h2>
     <div class="row"><label>Başlangıç<input type="date" id="repFrom" value="${from}"></label><label>Bitiş<input type="date" id="repTo" value="${to}"></label>
     <label style="flex-direction:row;align-items:center;gap:8px;display:flex;font-size:14px"><input type="checkbox" class="chk" id="repAll" ${repAll?'checked':''}> Devamsızlığı olmayanları da göster</label></div>
-    <p class="small mute" style="margin:10px 0 0">Bu aralıkta devamsızlığı veya geç kalması olan ${withAbs.length} öğrenci var. Mesajı göndermeden önce düzenleyebilirsiniz; WhatsApp açıldığında kişiyi siz seçersiniz.</p></div>
+    <p class="small mute" style="margin:10px 0 0">Bu aralıkta devamsızlığı veya geç kalması olan ${withAbs.length} öğrenci var. Mesajı göndermeden önce düzenleyebilirsiniz. Numarası kayıtlı velilere WhatsApp doğrudan açılır; diğerlerinde kişiyi WhatsApp'ta siz seçersiniz.</p></div>
   ${!show.length?'<div class="empty">Bu tarih aralığında devamsızlığı olan öğrenci yok.</div>':`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start">
     <div class="card"><h3>Öğrenciler</h3><ul class="list">${show.map(({s,o})=>`<li><button class="${s.id===repSid?'pri':'ghost'}" style="flex:1;justify-content:space-between" data-act="repSel" data-s="${s.id}" aria-pressed="${s.id===repSid}"><span>${esc(s.no)} ${esc(s.name)}</span><span>${o.Y.length?`${o.Y.length} gün yok`:''}${o.Y.length&&o.G.length?' · ':''}${o.G.length?`${o.G.length} geç`:''}${!o.Y.length&&!o.G.length?'—':''}</span></button></li>`).join('')}</ul></div>
     <div class="card"><h3>${esc(sel.name)} için mesaj</h3>
       <textarea id="repText" style="min-height:320px" aria-label="Veli mesajı">${esc(txt)}</textarea>
-      <div class="row" style="margin-top:10px"><button class="pri" data-act="repCopy">Kopyala</button><a class="btn" id="repWa" href="${esc(waHref(txt))}" target="_blank" rel="noopener">WhatsApp'ta gönder</a><button class="ghost" data-act="repDl">İndir (.txt)</button><button class="ghost" data-act="repReset">Metni sıfırla</button></div>
+      <div class="row" style="margin-top:10px"><button class="pri" data-act="repCopy">Kopyala</button><a class="btn" id="repWa" href="${esc(waHref(txt))}" target="_blank" rel="noopener">${vs.length?'WhatsApp (kişiyi seç)':"WhatsApp'ta gönder"}</a><button class="ghost" data-act="repDl">İndir (.txt)</button><button class="ghost" data-act="repReset">Metni sıfırla</button></div>
+      ${vs.length?`<div class="sep"></div><h3 style="margin-top:0">Veliye gönder</h3><ul class="list">${vs.map(v=>`<li><span class="grow">${esc(v.ad||'Veli')} <span class="mute small">${esc(telFmt(v.tel))}</span></span><a class="btn pri" data-wa="${v.n}" href="${esc(waTo(v.n,txt))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn ghost" href="tel:+${v.n}">Ara</a></li>`).join('')}</ul>`:`<p class="small mute" style="margin:10px 0 0">${esc(sel.name)} için kayıtlı veli numarası yok. Öğrenciler sekmesindeki <b>Veli iletişim bilgileri</b> bölümünden ekleyebilirsiniz.</p>`}
       <div class="sep"></div><button class="ghost sm" data-act="repAllDl">Listedeki ${show.length} öğrencinin raporlarını tek dosya indir</button>
     </div></div>`}`;
 }
@@ -470,6 +506,7 @@ view.addEventListener('submit',e=>{
     case'addClass':{const n={id:uid(),name:d.name.trim(),color:COLORS[S.classes.length%COLORS.length],students:[]};S.classes.push(n);S.activeClass=n.id;toast(n.name+' eklendi');break}
     case'addStudent':c.students.push({id:uid(),no:d.no.trim(),name:d.name.trim()});toast('Öğrenci eklendi');break;
     case'bulk':{let k=0;d.txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{const m=l.match(/^(\d+)[\s\t.,;-]+(.+)$/);const no=m?m[1]:'',name=(m?m[2]:l).replace(/\s+/g,' ').trim();if(name&&!c.students.some(s=>s.name===name&&s.no===no)){c.students.push({id:uid(),no,name});k++}});toast(k+' öğrenci eklendi');break}
+    case'veliBulk':{const r=veliBulk(c,d.txt);toast(`${r.k} veli kaydedildi`+(r.bad?`, ${r.bad} numara geçersiz görünüyor`:'')+(r.miss.length?` · eşleşmeyen satır: ${r.miss.length} (${r.miss.slice(0,5).join(', ')})`:''));break}
     case'addTopic':S.topics.push({id:uid(),code:d.code.trim(),title:d.title.trim(),items:d.items.split(',').map(x=>x.trim()).filter(Boolean).map(x=>({id:uid(),title:x})),materials:[]});break;
     case'addItem':S.topics.find(t=>t.id===f.dataset.t).items.push({id:uid(),title:d.title.trim()});break;
     case'addHw':S.homework.push({id:uid(),classId:c.id,title:d.title.trim(),desc:d.desc.trim(),given:d.given,due:d.due,topicId:d.topic,done:{}});toast('Ödev verildi');break;
@@ -545,6 +582,7 @@ view.addEventListener('change',e=>{
   else if(D.sno){c.students.find(s=>s.id===D.sno).no=t.value.trim();}
   else if(D.sname){c.students.find(s=>s.id===D.sname).name=t.value.trim();}
   else if(D.smemo){c.students.find(s=>s.id===D.smemo).memo=t.value;}
+  else if(D.veli){const s=c.students.find(x=>x.id===D.veli),a=(s.veli||=[]);while(a.length<=+D.i)a.push({ad:'',tel:''});let v=t.value.trim();if(D.f==='tel'&&v&&telNorm(v)){v=telFmt(v);t.value=v}a[+D.i][D.f]=v;if(D.f==='tel'){const b=!!v&&!telNorm(v);t.classList.toggle('bad',b);t.title=b?'Numara geçersiz görünüyor':''}while(a.length&&!a[a.length-1].ad&&!a[a.length-1].tel)a.pop();if(!a.length)delete s.veli;}
   else if(D.cover){const m=(S.coverage[c.id]??={});if(t.checked)m[D.cover]=today();else delete m[D.cover];save();return render()}
   else if(D.coverdate){(S.coverage[c.id]??={})[D.coverdate]=t.value||today();}
   else if(D.hw){const h=S.homework.find(x=>x.id===D.hw);if(t.checked)h.done[D.s]=true;else delete h.done[D.s];save();const sum=t.closest('details').querySelector('summary .tag:last-child');const st=c.students;const n=st.filter(s=>h.done[s.id]).length;sum.textContent=`${n}/${st.length} teslim`;sum.className='tag'+(n===st.length?' ok':'');return}
@@ -555,7 +593,7 @@ view.addEventListener('change',e=>{
 });
 
 view.addEventListener('input',e=>{
-  if(e.target.id==='repText'){const a=document.getElementById('repWa');if(a)a.href=waHref(e.target.value);return}
+  if(e.target.id==='repText'){const a=document.getElementById('repWa');if(a)a.href=waHref(e.target.value);document.querySelectorAll('[data-wa]').forEach(x=>x.href=waTo(x.dataset.wa,e.target.value));return}
   const t=e.target;if(!t.dataset.score)return;const ex=S.exams.find(x=>x.id===t.dataset.score),c=cls();
   if(t.value==='')delete ex.scores[t.dataset.s];else ex.scores[t.dataset.s]=+t.value;
   t.classList.toggle('low',t.value!==''&&+t.value/ex.max*100<50);
