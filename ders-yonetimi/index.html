@@ -472,18 +472,18 @@ function matchContacts(list){
   list.forEach(ct=>{const nums=[...new Set(ct.tels.map(telNorm).filter(Boolean))];if(!nums.length){noTel++;return}
     const n=nums.find(x=>x.startsWith('905'))||nums[0];
     const tk=fold(ct.name).split(' ').filter(Boolean),set=new Set(tk),kw=tk.some(x=>KEYW.test(x));
-    const cl=tk.join('');
+    const ft=fold(ct.name),ctag=[...ft.matchAll(/(?:^| )([5-8]) ?([a-h])(?= |$)/g)].map(x=>x[1]+x[2]);
     let best=0,cands=[];
     studs.forEach(x=>{let sc=0;const fAll=x.first.length&&x.first.every(f=>set.has(f)),fAny=x.first.some(f=>set.has(f)),lastIn=set.has(x.last);
       if(fAll&&lastIn)sc=4;else if(fAny&&lastIn)sc=3;else if(fAny&&kw)sc=2;else if(lastIn&&lastCnt[x.last]===1)sc=1;
-      if(sc&&cl.includes(fold(x.c.name).replace(/ /g,'')))sc+=.5;
+      if(sc&&ctag.length){const cn=fold(x.c.name).replace(/ /g,'');sc=ctag.includes(cn)?sc+.5:0}
       if(sc>best){best=sc;cands=[x]}else if(sc&&sc===best)cands.push(x)});
     if(!best){none++;return}
     const x=cands[0];if(cands.length===1&&have.has(x.s.id+'|'+n)){dup++;return}
     const st=new Set(x.tk.concat(fold(x.c.name).split(' ')));
     const orig=ct.name.trim().split(/\s+/),rest=orig.filter(w=>!st.has(fold(w))&&fold(w).replace(/ /g,'')!==fold(x.c.name).replace(/ /g,''));
-    const ad=rest.length&&rest.some(w=>KEYW.test(fold(w)))?rest.join(' ').replace(/^./,m=>m.toLocaleUpperCase('tr')):ct.name.trim();
-    res.push({id:uid(),name:ct.name.trim(),n,ad,sid:cands.length===1?x.s.id:'',cands:cands.map(y=>y.s.id),score:best,on:cands.length===1&&best>=2});
+    const ad=(rest.length&&rest.some(w=>KEYW.test(fold(w)))?rest.join(' '):ct.name.trim()).replace(/^[\s,;.:\/-]+/,'').replace(/\s+/g,' ').replace(/^./,m=>m.toLocaleUpperCase('tr'));
+    res.push({id:uid(),name:ct.name.trim(),n,ad,sid:cands.length===1?x.s.id:'',cands:cands.map(y=>y.s.id),score:best,on:cands.length===1&&best>=3});
   });
   res.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,'tr'));
   return {res,info:{total:list.length,noTel,none,dup}};
@@ -498,9 +498,9 @@ function vcfPanel(){
     <div class="row"><label class="btn pri" style="cursor:pointer">Rehber dosyası seç (.vcf)<input type="file" id="vcfFile" accept=".vcf,text/vcard,text/x-vcard,text/directory" hidden></label>${pick?'<button class="ghost" data-act="vcfPick">Rehberden kişi seç</button>':''}</div>`;
   const on=vcfM.filter(m=>m.on&&m.sid).length,I=vcfInfo;
   return `<div class="sep"></div><h3 style="margin-top:0">Rehberden eşleştir · ${vcfM.length} öneri</h3>
-    <p class="small mute" style="margin-top:0">${I.total} kişi okundu${I.dup?`, ${I.dup} tanesi zaten kayıtlı`:''}${I.none?`, ${I.none} kişi hiçbir öğrenciyle eşleşmedi`:''}. Güçlü eşleşmeler işaretli geldi; yalnızca soyadı tutanları kontrol edip siz işaretleyin. Öğrenciyi açılır listeden değiştirebilirsiniz.</p>
+    <p class="small mute" style="margin-top:0">${I.total} kişi okundu${I.dup?`, ${I.dup} tanesi zaten kayıtlı`:''}${I.none?`, ${I.none} kişi hiçbir öğrenciyle eşleşmedi`:''}. Ad ve soyadı tutan eşleşmeler işaretli geldi; “yalnız ad” ve “yalnız soyadı” olanları kontrol edip uygunsa siz işaretleyin. Başka bir sınıf adı geçen kişiler (ör. “8G”, “5C”) elenir. Öğrenciyi açılır listeden değiştirebilirsiniz.</p>
     ${vcfM.length?`<div class="tbl"><table><thead><tr><th></th><th>Rehberdeki kişi</th><th>Telefon</th><th>Öğrenci</th><th>Veli adı olarak</th></tr></thead><tbody>
-    ${vcfM.map(m=>`<tr><td><input type="checkbox" class="chk" data-vm="${m.id}" data-k="on" ${m.on?'checked':''} aria-label="seç"></td><td>${esc(m.name)}${m.score<2?' <span class="tag warn">yalnız soyadı</span>':''}</td><td style="white-space:nowrap">${esc(telFmt(m.n))}</td><td><select data-vm="${m.id}" data-k="sid"><option value="">— seçin —</option>${(m.cands.length>1||!m.sid?m.cands:[m.sid]).concat(m.sid&&!m.cands.includes(m.sid)?[m.sid]:[]).map(id=>`<option value="${id}" ${id===m.sid?'selected':''}>${esc(stuLabel(id))}</option>`).join('')}${cls()?`<optgroup label="${esc(cls().name)} (tümü)">${sorted(cls()).filter(s=>!m.cands.includes(s.id)).map(s=>`<option value="${s.id}" ${s.id===m.sid?'selected':''}>${esc(s.no)} ${esc(s.name)}</option>`).join('')}</optgroup>`:''}</select></td><td><input value="${esc(m.ad)}" data-vm="${m.id}" data-k="ad" aria-label="veli adı"></td></tr>`).join('')}
+    ${vcfM.map(m=>`<tr><td><input type="checkbox" class="chk" data-vm="${m.id}" data-k="on" ${m.on?'checked':''} aria-label="seç"></td><td>${esc(m.name)}${m.score<2?' <span class="tag warn">yalnız soyadı</span>':m.score<3?' <span class="tag warn">yalnız ad</span>':''}</td><td style="white-space:nowrap">${esc(telFmt(m.n))}</td><td><select data-vm="${m.id}" data-k="sid"><option value="">— seçin —</option>${(m.cands.length>1||!m.sid?m.cands:[m.sid]).concat(m.sid&&!m.cands.includes(m.sid)?[m.sid]:[]).map(id=>`<option value="${id}" ${id===m.sid?'selected':''}>${esc(stuLabel(id))}</option>`).join('')}${cls()?`<optgroup label="${esc(cls().name)} (tümü)">${sorted(cls()).filter(s=>!m.cands.includes(s.id)).map(s=>`<option value="${s.id}" ${s.id===m.sid?'selected':''}>${esc(s.no)} ${esc(s.name)}</option>`).join('')}</optgroup>`:''}</select></td><td><input value="${esc(m.ad)}" data-vm="${m.id}" data-k="ad" aria-label="veli adı"></td></tr>`).join('')}
     </tbody></table></div>`:'<div class="empty">Eşleşen kişi bulunamadı.</div>'}
     <div class="row" style="margin-top:10px">${vcfM.length?`<button class="pri" data-act="vcfSave">Seçilen ${on} veliyi kaydet</button>`:''}<button class="ghost" data-act="vcfCancel">${vcfM.length?'Vazgeç':'Kapat'}</button></div>`;
 }
