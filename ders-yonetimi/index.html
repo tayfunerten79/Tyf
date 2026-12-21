@@ -151,18 +151,18 @@ function seed(){
       t('MAT.6.1.7','Kesirlerle çarpma ve bölme',['Doğal sayı ile kesrin çarpımı','Bir çokluğun belirtilen kesir kadarı','Kesir ile kesrin çarpımı','Çarpımı tahmin et (0, ½, 1)','Kesirlerle bölme','Gerçek yaşam problemleri','Hata avcısı ve problem kurma','Performans görevi'],
         [['Konu anlatımı (PDF)','../matematik-6/kesirlerde-carpma-ve-bolme.pdf'],['Çarpma alan modeli','../matematik-6/kesir-carpma-modeli.html'],['Bölme modeli','../matematik-6/kesir-bolme-modeli.html']])
     ],
-    coverage:{},homework:[],exams:[],attendance:{},pm:[],turns:{}};
+    coverage:{},homework:[],exams:[],attendance:{},pm:[],turns:{},leaves:[]};
 }
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||S.v!==1)S=seed();
-const norm=()=>{if(!Array.isArray(S.pm))S.pm=[];if(!S.turns||typeof S.turns!=='object'||Array.isArray(S.turns))S.turns={}};norm();
+const norm=()=>{if(!Array.isArray(S.pm))S.pm=[];if(!S.turns||typeof S.turns!=='object'||Array.isArray(S.turns))S.turns={};if(!Array.isArray(S.leaves))S.leaves=[]};norm();
 let tab=(location.hash.slice(1)||'panel');
 if(!TABS.some(t=>t[0]===tab))tab='panel';
 let attDate=today();
 
 /* Kayıt: her zaman bu tarayıcıya; claude.ai'de yayınlandıysa ayrıca buluta (db, yalnızca sahibi okur/yazar) */
-const DBKEYS=['settings','classes','schedule','topics','coverage','homework','exams','attendance','pm','turns','meta'];
+const DBKEYS=['settings','classes','schedule','topics','coverage','homework','exams','attendance','pm','turns','leaves','meta'];
 const IN_ART=!!(window.claude&&window.claude.use);
 let DB=null,written={},writing={},again={};
 const part=k=>k==='meta'?{v:S.v,activeClass:S.activeClass}:S[k];
@@ -217,6 +217,11 @@ const turnList=(c,sid)=>((S.turns[c.id]||{})[sid])||[];
 function turnCount(c,sid,r=sozRange){const from=RANGES[r][1]();return turnList(c,sid).filter(t=>t>=from).length}
 function absentToday(c){return (S.attendance[c.id]||{})[today()]||{}}
 function pickStudent(c){const ab=absentToday(c);const pool=c.students.filter(s=>ab[s.id]!=='Y'&&s.id!==picked);if(!pool.length)return null;const min=Math.min(...pool.map(s=>turnCount(c,s.id)));const low=pool.filter(s=>turnCount(c,s.id)===min);return low[Math.floor(Math.random()*low.length)].id}
+const LTYPES=['Rapor','İzin','Görevlendirme','Diğer'];
+function leaveDays(l){const out=[];const d=new Date(l.from+'T00:00'),e=new Date((l.to||l.from)+'T00:00');for(let i=0;d<=e&&i<400;i++){out.push(iso(d));d.setDate(d.getDate()+1)}return out}
+const lessonsOn=ds=>{const di=(new Date(ds+'T00:00').getDay()+6)%7;return di>=S.settings.days?0:Object.keys(S.schedule).filter(k=>+k.split('-')[0]===di&&+k.split('-')[1]<S.settings.periods.length&&S.schedule[k].classId&&cls(S.schedule[k].classId)).length};
+const workday=ds=>(new Date(ds+'T00:00').getDay()+6)%7<S.settings.days;
+function leaveOn(ds){return S.leaves.find(l=>ds>=l.from&&ds<=(l.to||l.from))}
 function progress(c){const all=S.topics.flatMap(t=>t.items);if(!all.length)return 0;const cv=S.coverage[c.id]||{};return all.filter(i=>cv[i.id]).length/all.length*100}
 function topicProgress(c,t){if(!t.items.length)return 0;const cv=S.coverage[c.id]||{};return t.items.filter(i=>cv[i.id]).length/t.items.length*100}
 
@@ -253,7 +258,8 @@ panel(){
   </div>
   <div class="grid g2">
     <div class="card"><h2>Bugün · ${new Date().toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'})}</h2>
-      ${d>=S.settings.days?'<p class="mute">Bugün ders günü değil. İyi dinlenmeler!</p>':lessons.length?`<ul class="list">${lessons.map(x=>{const c=cls(x.cell.classId);return `<li${x.i===np?' style="font-weight:800"':''}><span class="tag">${x.i+1}. ders</span><span class="mute small">${x.p[0]}–${x.p[1]}</span><span class="grow"><span class="cc" style="background:${c.color}"></span>${esc(c.name)}${x.cell.note?` <span class="mute small">· ${esc(x.cell.note)}</span>`:''}${x.i===np?' <span class="tag ok">şimdi</span>':''}</span><button class="sm ghost" data-act="yoklamaAc" data-c="${c.id}">Yoklama</button></li>`}).join('')}</ul>`:'<p class="mute">Bugün için programda ders yok. <button class="sm ghost" data-act="goto" data-v="program">Programı düzenle</button></p>'}
+      ${leaveOn(today())?`<div class="banner">Bugün <b>${esc(leaveOn(today()).type.toLocaleLowerCase('tr'))}</b> olarak işaretli${leaveOn(today()).note?' · '+esc(leaveOn(today()).note):''}. Aşağıdaki dersler programa göre kaçırılıyor.</div>`:''}${d>=S.settings.days?'<p class="mute">Bugün ders günü değil. İyi dinlenmeler!</p>':lessons.length?`<ul class="list">${lessons.map(x=>{const c=cls(x.cell.classId);return `<li${x.i===np?' style="font-weight:800"':''}><span class="tag">${x.i+1}. ders</span><span class="mute small">${x.p[0]}–${x.p[1]}</span><span class="grow"><span class="cc" style="background:${c.color}"></span>${esc(c.name)}${x.cell.note?` <span class="mute small">· ${esc(x.cell.note)}</span>`:''}${x.i===np?' <span class="tag ok">şimdi</span>':''}</span><button class="sm ghost" data-act="yoklamaAc" data-c="${c.id}">Yoklama</button></li>`}).join('')}</ul>`:'<p class="mute">Bugün için programda ders yok. <button class="sm ghost" data-act="goto" data-v="program">Programı düzenle</button></p>'}
+      <p style="margin:12px 0 0"><button class="sm ghost" data-act="gotoIzin">Rapor / izin gir</button></p>
     </div>
     <div class="card"><h2>Yaklaşan ödevler</h2>
       ${up.length?`<ul class="list">${up.map(h=>{const c=cls(h.classId),n=daysUntil(h.due),done=c.students.filter(s=>h.done[s.id]).length;return `<li><span class="grow"><b>${esc(h.title)}</b><br><span class="mute small"><span class="cc" style="background:${c.color}"></span>${esc(c.name)} · teslim ${fmt(h.due)} · ${done}/${c.students.length} teslim</span></span>${dueTag(n)}</li>`}).join('')}</ul>`:'<p class="mute">Önümüzdeki 7 gün içinde teslimi olan ödev yok.</p>'}
@@ -271,7 +277,8 @@ program(){
   <div class="tbl"><table class="sched"><thead><tr><th>Saat</th>${DAYS.slice(0,st.days).map((x,i)=>`<th${i===d?' style="color:var(--blueT)"':''}>${x}</th>`).join('')}</tr></thead><tbody>
   ${st.periods.map((p,i)=>`<tr><th>${i+1}. ders<div class="t">${p[0]}–${p[1]}</div></th>${DAYS.slice(0,st.days).map((_,di)=>{const k=di+'-'+i,c=S.schedule[k]||{},col=c.classId&&cls(c.classId)?.color;return `<td class="${di===d&&i===np?'now':''}" style="${col?`background:color-mix(in srgb,${col} 16%,transparent)`:''}"><select data-sched="${k}" aria-label="${DAYS[di]} ${i+1}. ders"><option value="">—</option>${S.classes.map(x=>`<option value="${x.id}" ${x.id===c.classId?'selected':''}>${esc(x.name)}</option>`).join('')}</select>${c.classId?`<input data-schednote="${k}" value="${esc(c.note||'')}" placeholder="not" aria-label="not">`:''}</td>`}).join('')}</tr>`).join('')}
   </tbody></table></div>
-  <p class="small mute">Haftalık toplam: ${S.classes.map(c=>`${esc(c.name)} ${Object.values(S.schedule).filter(x=>x.classId===c.id).length} saat`).join(' · ')||'–'}</p></div>`;
+  <p class="small mute">Haftalık toplam: ${S.classes.map(c=>`${esc(c.name)} ${Object.values(S.schedule).filter(x=>x.classId===c.id).length} saat`).join(' · ')||'–'}</p></div>
+  ${leavesCard()}`;
 },
 ogrenci(){
   const c=cls();
@@ -299,7 +306,7 @@ yoklama(){
   const taken=Object.keys(S.attendance[c.id]||{}).sort().reverse();
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Yoklama · ${esc(c.name)}</h2>
     <div class="row"><button class="sm ghost" data-act="attShift" data-v="-1" aria-label="önceki gün">◀</button><input type="date" id="attDate" value="${attDate}"><button class="sm ghost" data-act="attShift" data-v="1" aria-label="sonraki gün">▶</button><button class="sm ghost" data-act="attToday">Bugün</button></div></div>
-    <p class="mute small">Varsayılan herkes <b>Var</b>. Sadece gelmeyenleri işaretlemeniz yeterli. ${fmt(attDate)}</p>
+    ${leaveOn(attDate)?`<div class="banner">Bu gün sizin için <b>${esc(leaveOn(attDate).type.toLocaleLowerCase('tr'))}</b> olarak işaretli.</div>`:''}<p class="mute small">Varsayılan herkes <b>Var</b>. Sadece gelmeyenleri işaretlemeniz yeterli. ${fmt(attDate)}</p>
     ${st.length?`<div class="row" style="margin-bottom:10px">${Object.entries(ATT).map(([k,l])=>`<span class="tag ${k==='V'?'ok':k==='Y'?'bad':k==='G'?'warn':''}">${l}: ${cnt[k]}</span>`).join('')}<button class="sm ghost" data-act="attAll">Hepsini “Var” yap</button></div>
     <ul class="list">${st.map(s=>{const v=day[s.id]||'V',a=absences(c,s.id);return `<li><span class="mute" style="width:44px">${esc(s.no)}</span><span class="grow">${esc(s.name)} <span class="mute small">· toplam ${a.y} gün yok</span></span><span class="att">${Object.entries(ATT).map(([k,l])=>`<button class="${k}" aria-pressed="${v===k}" data-act="att" data-s="${s.id}" data-v="${k}">${l}</button>`).join('')}</span></li>`}).join('')}</ul>`:'<div class="empty">Önce öğrenci ekleyin.</div>'}
   </div>
@@ -387,6 +394,23 @@ ayar(){
   </div>`;
 }};
 
+function leavesCard(){
+  const L=[...S.leaves].sort((a,b)=>b.from.localeCompare(a.from));
+  const rows=L.map(l=>{const ds=leaveDays(l),w=ds.filter(workday),h=ds.reduce((n,x)=>n+lessonsOn(x),0);return{l,cal:ds.length,w:w.length,h}});
+  const sum=t=>rows.filter(r=>!t||r.l.type===t).reduce((a,r)=>({w:a.w+r.w,h:a.h+r.h}),{w:0,h:0});
+  const tot=sum(),rap=sum('Rapor');
+  return `<div class="card" id="izin" style="margin-top:16px"><h2>Gelmediğim günler</h2>
+  <p class="mute small">Raporlu, izinli ya da görevli olduğunuz günleri girin. Tek gün için yalnızca başlangıç tarihini doldurmanız yeterli. Kaçırılan ders saati, girilen günlerde haftalık programınızda dolu olan ders saatlerinden hesaplanır.</p>
+  <form class="row" data-form="addLeave"><label>Başlangıç<input type="date" name="from" required value="${today()}"></label><label>Bitiş<input type="date" name="to"></label><label>Tür<select name="type">${LTYPES.map(t=>`<option>${t}</option>`).join('')}</select></label><label style="flex:1 1 200px">Not<input name="note" placeholder="örn. hastane raporu, sevk"></label><button class="pri">Ekle</button></form>
+  ${rows.length?`<div class="grid g4" style="margin:16px 0">
+    <div class="card stat" style="background:var(--bg)"><b>${tot.w}</b><span>iş günü gelinmedi</span></div>
+    <div class="card stat" style="background:var(--bg)"><b>${rap.w}</b><span>iş günü raporlu</span></div>
+    <div class="card stat" style="background:var(--bg)"><b>${tot.h}</b><span>ders saati kaçırıldı (programa göre)</span></div></div>
+  <div class="tbl"><table><thead><tr><th>Tarih</th><th>Tür</th><th class="n">İş günü</th><th class="n">Ders saati</th><th>Not</th><th></th></tr></thead><tbody>
+  ${rows.map(({l,cal,w,h})=>`<tr><td>${fmt(l.from)}${l.to&&l.to!==l.from?` – ${fmt(l.to)} <span class="mute small">(${cal} gün)</span>`:''}</td><td><span class="tag ${l.type==='Rapor'?'bad':l.type==='İzin'?'warn':''}">${esc(l.type)}</span></td><td class="n">${w}</td><td class="n">${h}</td><td>${esc(l.note||'')}</td><td><button class="del" data-act="delLeave" data-l="${l.id}" aria-label="kaydı sil">✕</button></td></tr>`).join('')}
+  </tbody></table></div><p class="small mute">İş günü: hafta içi ders günleri (Ayarlar'daki gün sayısına göre). Resmî tatiller ayrıca düşülmez.</p>`:'<div class="empty" style="margin-top:14px">Henüz kayıt yok.</div>'}
+  </div>`;
+}
 function dueTag(n){return n<0?`<span class="tag bad">${-n} gün geçti</span>`:n===0?'<span class="tag warn">bugün</span>':n===1?'<span class="tag warn">yarın</span>':`<span class="tag">${n} gün kaldı</span>`}
 function watchList(){
   const rows=[];
@@ -410,6 +434,7 @@ view.addEventListener('submit',e=>{
     case'addTopic':S.topics.push({id:uid(),code:d.code.trim(),title:d.title.trim(),items:d.items.split(',').map(x=>x.trim()).filter(Boolean).map(x=>({id:uid(),title:x})),materials:[]});break;
     case'addItem':S.topics.find(t=>t.id===f.dataset.t).items.push({id:uid(),title:d.title.trim()});break;
     case'addHw':S.homework.push({id:uid(),classId:c.id,title:d.title.trim(),desc:d.desc.trim(),given:d.given,due:d.due,topicId:d.topic,done:{}});toast('Ödev verildi');break;
+    case'addLeave':{if(d.to&&d.to<d.from){toast('Bitiş tarihi başlangıçtan önce olamaz');return}const over=S.leaves.find(l=>d.from<=(l.to||l.from)&&(d.to||d.from)>=l.from);if(over){toast('Bu tarihler başka bir kayıtla çakışıyor');return}S.leaves.push({id:uid(),from:d.from,to:d.to&&d.to!==d.from?d.to:'',type:d.type,note:d.note.trim()});toast('Kaydedildi');break}
     case'addPm':S.pm.push({id:uid(),classId:c.id,name:d.name.trim(),date:d.date||today(),marks:{}});break;
     case'addExam':S.exams.push({id:uid(),classId:c.id,name:d.name.trim(),date:d.date,max:+d.max||100,scores:{}});break;
   }
@@ -420,6 +445,7 @@ view.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=cls(),D=b.dataset;
   switch(a){
     case'goto':tab=D.v;history.replaceState(null,'','#'+tab);break;
+    case'gotoIzin':tab='program';history.replaceState(null,'','#program');render();document.getElementById('izin').scrollIntoView();return;
     case'setClass':S.activeClass=D.c;break;
     case'yoklamaAc':S.activeClass=D.c;attDate=today();tab='yoklama';history.replaceState(null,'','#'+tab);break;
     case'delClass':{const x=cls(D.c);if(!await ask(`${x.name} sınıfı ve tüm verileri (öğrenci, yoklama, ödev, not) silinsin mi?`))return;S.classes=S.classes.filter(k=>k.id!==D.c);S.homework=S.homework.filter(h=>h.classId!==D.c);S.exams=S.exams.filter(h=>h.classId!==D.c);S.pm=S.pm.filter(h=>h.classId!==D.c);delete S.turns[D.c];delete S.attendance[D.c];delete S.coverage[D.c];for(const k in S.schedule)if(S.schedule[k].classId===D.c)delete S.schedule[k];break}
@@ -447,6 +473,7 @@ view.addEventListener('click',async e=>{
     case'pick':picked=pickStudent(c);if(!picked)toast('Seçilecek öğrenci yok');break;
     case'sozRange':sozRange=D.v;break;
     case'sozSort':sozSort=D.v;break;
+    case'delLeave':if(!await ask('Bu kayıt silinsin mi?'))return;S.leaves=S.leaves.filter(x=>x.id!==D.l);break;
     case'delPm':if(!await ask('Artı/eksi sütunu ve işaretleri silinsin mi?'))return;S.pm=S.pm.filter(x=>x.id!==D.p);break;
     case'delExam':if(!await ask('Sınav ve girilen notlar silinsin mi?'))return;S.exams=S.exams.filter(x=>x.id!==D.e);break;
     case'csv':return downloadCSV(c);
